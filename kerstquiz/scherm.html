@@ -475,7 +475,7 @@ Inhoud.laad().then(function (QUIZ) {
     }
     $("lobby-teams").innerHTML = st.teams.length
       ? st.teams.map((t) => `<div class="lteam" style="--k:${t.kleur}"><div class="naam">${t.foto ? `<img class="tfoto" src="${S.esc(t.foto)}" alt="">` : `<span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>`}${S.esc(t.naam)}</div><div class="spelers">${t.spelers && t.spelers.length ? t.spelers.map(S.esc).join(" · ") : "Nog geen spelers ingevuld"}</div></div>`).join("")
-      : `<p class="zacht leeg">Nog geen teams. Scan de QR-code met één telefoon per team.</p>`;
+      : `<p class="zacht leeg">Nog geen teams. Scan de QR-code met één telefoon per team.${QUIZ.werk ? "" : " Maak meteen een teamfoto: die danst mee bij de uitslag."}</p>`;
     $("start-hint").textContent = st.teams.length >= S.TEAMKLEUREN.length ? `Vol: maximaal ${S.TEAMKLEUREN.length} teams.` : "";
   }
   // Rondenaam als opgemaakte titel: het laatste woord apart, zodat elke stijl het kan accentueren.

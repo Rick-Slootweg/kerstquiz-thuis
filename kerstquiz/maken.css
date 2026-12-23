@@ -75,3 +75,4 @@ details.meer summary { cursor: pointer; color: var(--goud-licht); font-weight: 7
 @media (max-width: 760px) { #kiezer-dicht { right: 14px; bottom: 84px; background: #1a050b; } }
 @media (max-width: 720px) { .kiesronde { grid-template-columns: auto 1fr; } .kiesronde .volg, .kiesronde > .klein { grid-column: 2; justify-self: start; } .item .twee, .item .vraagkop, .fotorij, .opties { grid-template-columns: 1fr; } .item { grid-template-columns: 1fr; } .item .acties { flex-direction: row; } }
 @media (prefers-reduced-motion: reduce) { .maken * { transition: none !important; } }
+html:has(.maken) { scroll-padding-bottom: 110px; }
