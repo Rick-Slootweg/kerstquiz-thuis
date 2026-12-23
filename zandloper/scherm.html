@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Zandloper · Kerstquiz</title>
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body class="grootscherm">
+
+<div id="modus"></div>
+
+<section id="lobby" class="scherm aan">
+  <div class="links">
+    <div class="label">Kerstquiz 2026 · Leeff &amp; Gift Stories</div>
+    <h1 class="merk"><i>De</i>Zandloper</h1>
+    <div class="ondertitel">Uitleggen, raden, en het zand loopt door.</div>
+    <p class="uitleg">
+      Om de beurt legt één speler uit, de rest van het team raadt. De uitlegger krijgt op de telefoon van het team
+      <b><span id="l-woorden"></span> woorden</b>. Zeg het woord zelf niet, en ook geen stukje ervan. Je hebt
+      <b><span id="l-seconden"></span> seconden</b>, elk geraden woord is <b>1 punt</b><span id="l-bonus"></span>.
+      <span id="l-beurten">Elk team is <b><span id="l-rondes"></span> keer</b> aan de beurt, met steeds een andere uitlegger.</span>
+    </p>
+    <div class="teams" id="lobby-teams"></div>
+    <div class="hint" id="start-hint"></div>
+    <div class="waarschuwing" id="waarschuwing"></div>
+    <p style="margin-top: 3vh"><button class="knop" id="start" disabled>Start het spel <kbd>spatie</kbd></button></p>
+  </div>
+  <div class="loperklein" id="lobby-loper"></div>
+  <div class="qrkaart">
+    <div id="qr"></div>
+    <div class="label">1 telefoon per team · code</div>
+    <div id="code"></div>
+  </div>
+</section>
+
+<section id="spel" class="scherm">
+  <div class="bovenbalk">
+    <div class="merk"><i>De</i>Zandloper</div>
+    <div id="beurtlabel"></div>
+  </div>
+  <div id="podium">
+    <div id="loperplek"><div id="sec" class="cijfer"></div></div>
+    <div id="rechts">
+      <div id="wie"></div>
+      <div id="wie-sub"></div>
+      <div id="fkaart">
+        <div class="fkop"><div><b>30 Seconds</b><small>Gift Stories / Leeff / Teameditie</small></div><span id="fnr"></span></div>
+        <div class="flijf"><div id="kaarten"></div><figure id="kaartvan" hidden></figure></div>
+      </div>
+      <div id="score"></div>
+    </div>
+  </div>
+  <div id="chips"></div>
+</section>
+
+<section id="einde" class="scherm">
+  <div class="label">Kerstquiz 2026</div>
+  <h1 class="merk"><i>De</i>Zandloper</h1>
+  <div id="stand"></div>
+  <div id="weetje"></div>
+</section>
+
+<div id="aftel"></div>
+<div id="pauzevlak">Pauze</div>
+<div id="hulp">Spatie: start de tijd, verder · 1 t/m 5: woord goed of fout · P: pauze · Backspace: stap terug</div>
+<div id="melding"></div>
+<button class="knop omlijnd" id="nieuw">Nieuw spel</button>
+
+<script src="config.js"></script>
+<script src="instellingen.js"></script>
+<script src="woorden.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/qrcode.min.js"></script>
+<script src="lib/confetti.min.js"></script>
+<script src="ingebed.js"></script>
+<script src="eigen.js"></script>
+<script src="gedeeld.js"></script>
+<script>
+Eigen.start(function () {
+  const S = window.Spel;
+  // Los potje (Potje tot 15.cmd, of scherm.html?tot=15): geen kaartjes met foto's (Rick, 18 dec), alle woorden door
+  // elkaar plus die uit eigen-woorden.js. Het spel stopt na de ronde waarin iemand het doel haalt.
+  const DOEL = Math.max(0, parseInt(new URLSearchParams(location.search).get("tot"), 10) || 0);
+  const ZC = Object.assign({ seconden: 30, woordenPerKaart: 5, rondes: 3, bonus: 1 }, window.ZANDLOPER_CONFIG || {});
+  const BRON = !DOEL ? window.ZANDLOPER_WOORDEN || {} : Object.assign({}, window.ZANDLOPER_WOORDEN || {}, {
+    "Kaartjes": (window.ZANDLOPER_KAARTEN || []).flatMap((k) => (k && k.woorden) || []),
+    "Eigen": window.ZANDLOPER_EIGEN || [],
+    "Moeilijk": window.ZANDLOPER_MOEILIJK || [],
+    "Voetbal": window.ZANDLOPER_VOETBAL || [],
+    "Gouda": [...((window.ZANDLOPER_WOORDEN || {}).Gouda || []), ...(window.ZANDLOPER_GOUDA || [])],
+  });
+  const N = ZC.woordenPerKaart;
+  const BEURT_MS = ZC.seconden * 1000;
+  const AFTEL_MS = 3000;
+  const OPSLAG = "zandloper-scherm" + (DOEL ? "-los" : window.KQ && KQ.actief ? "-kq" : ""); // in De Kerstquiz een eigen bewaarplek
+  const $ = (id) => document.getElementById(id);
+  const RUSTIG = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const confetti = window.confetti ? window.confetti.create(Object.assign(document.body.appendChild(document.createElement("canvas")), { className: "confetti" }), { resize: true }) : () => {};
+  const KLEUREN = ["#e2b04a", "#f6d78b", "#f7f0e1", "#ff5a4f", "#0c2a21"];
+  // Alle woorden met hun soort, dubbele eruit.
+  const ALLE = [];
+  Object.keys(BRON).forEach((soort) => (BRON[soort] || []).forEach((w) => {
+    w = String(w || "").trim();
+    if (w && !ALLE.some((x) => x.w.toLowerCase() === w.toLowerCase())) ALLE.push({ w, soort });
+  }));
+  // Vaste kaartjes: elk met een naam en foto. De woorden daarvan doen niet mee in de losse stapel.
+  const VAST = (DOEL ? [] : window.ZANDLOPER_KAARTEN || []).filter((k) => k && (k.woorden || []).length >= N)
+    .map((k, i, a) => ({ nr: i + 1, van: k.van || "", foto: k.foto || "", kaart: k.woorden.slice(0, N).map((w) => ({ w: String(w), soort: "" })) }));
+  const VASTWOORD = new Set(VAST.flatMap((k) => k.kaart.map((x) => x.w.toLowerCase())));
+  const LOS = ALLE.filter((x) => !VASTWOORD.has(x.w.toLowerCase()));
+  const SET = ALLE.map((x) => x.w).join("|") + "#" + N + "#" + VAST.map((k) => k.van + ":" + k.kaart.map((x) => x.w).join(",")).join("|") + "#" + DOEL;
+
+  // ---------- Toestand ----------
+  if (new URLSearchParams(location.search).has("nieuw")) { localStorage.removeItem(OPSLAG); history.replaceState(null, "", location.pathname + (DOEL ? "?tot=" + DOEL : "")); }
+  let st = laad();
+  if (window.KQ && KQ.actief && st && st.kamer !== KQ.kamer) st = null; // nieuwe Kerstquiz: vers beginnen
+  if (st && st.set !== SET) st = null; // woorden aangepast: opnieuw beginnen
+  if (!st) {
+    st = nieuw();
+    // In De Kerstquiz staan de teams al klaar, met dezelfde kleuren.
+    if (window.KQ && KQ.actief) st.teams = KQ.teams.slice(0, S.TEAMKLEUREN.length).map((t, i) => ({ id: t.id, naam: String(t.naam).slice(0, 16), kleur: t.kleur || S.TEAMKLEUREN[i], totaal: 0, spelers: t.spelers || [] }));
+    bewaar();
+  }
+  function nieuw() {
+    return { set: SET, kamer: window.KQ && KQ.actief ? KQ.kamer : S.willekeurigeCode(), fase: "lobby", teams: [], weg: [], kaarten: [], beurten: [], beurt: -1,
+             tot: 0, restMs: 0, pauze: false };
+  }
+  function laad() { try { return JSON.parse(localStorage.getItem(OPSLAG)); } catch { return null; } }
+  function bewaar() { localStorage.setItem(OPSLAG, JSON.stringify(st)); }
+
+  // ---------- Kaarten schudden ----------
+  // Alles door elkaar geschud; per kaart hooguit 2 woorden van dezelfde soort (behalve "Algemeen").
+  function schud(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  const MAX_ZELFDE = 2;
+  function deel() {
+    const bron = VAST.length ? LOS : ALLE;
+    // In een los potje komen de eigen woorden eerst aan bod (hooguit 2 per kaart), de rest vult aan.
+    const stapel = DOEL ? [...schud(bron.filter((x) => x.soort === "Eigen")), ...schud(bron.filter((x) => x.soort !== "Eigen"))] : schud(bron);
+    const kaarten = [];
+    while (stapel.length >= N) {
+      const kaart = [];
+      while (kaart.length < N) {
+        let i = stapel.findIndex((x) => x.soort === "Algemeen" || kaart.filter((y) => y.soort === x.soort).length < MAX_ZELFDE);
+        if (i < 0) i = 0;
+        kaart.push(stapel.splice(i, 1)[0]);
+      }
+      kaarten.push(DOEL ? schud(kaart) : kaart);
+    }
+    return kaarten;
+  }
+  const beschikbaar = () => VAST.length ? VAST.length + Math.floor(LOS.length / N) : Math.floor(ALLE.length / N);
+  // Aantal rondes: minstens het getal uit instellingen.js, maar zoveel als het grootste team spelers heeft,
+  // zodat iedereen een keer uitlegt (bijvoorbeeld 3 teams van 4, 4 en 3: dan 4 rondes). Hooguit 6.
+  // Bij de start wordt het vastgezet, zodat het tijdens het spel niet meer verandert.
+  function rondes() {
+    if (st && st.rondes) return st.rondes;
+    if (DOEL) return Math.max(1, Math.floor(beschikbaar() / Math.max(1, ((st && st.teams) || []).length)));
+    const grootste = Math.max(0, ...((st && st.teams) || []).map((t) => (t.spelers || []).length));
+    return Math.min(6, Math.max(ZC.rondes, grootste));
+  }
+  const aantalBeurten = () => Math.min(st.teams.length * rondes(), beschikbaar());
+
+  // ---------- Verbinding ----------
+  const verb = S.verbind("zl-" + st.kamer, opBericht);
+  $("modus").textContent = verb.modus === "live" ? "" : "Testmodus: werkt alleen met tabbladen in deze browser";
+  const team = (id) => st.teams.find((t) => t.id === id);
+  const schoon = (l) => l.map((x) => String(x || "").trim().slice(0, 20)).filter(Boolean).slice(0, 6);
+  // Wie legt uit in deze beurt: de spelers van het team om de beurt (ronde 1 de eerste, enzovoort).
+  function uitlegger(b) {
+    const t = team(b.team);
+    const l = (t && t.spelers) || [];
+    return l.length ? l[(b.ronde - 1) % l.length] : "";
+  }
+  const nu = () => st.beurten[st.beurt];
+  // Punten van een beurt: 1 per geraden woord, plus de bonus als alles geraden is.
+  const punten = (b) => { const n = b.goed.filter(Boolean).length; return n + (n === N ? ZC.bonus : 0); };
+  const totaal = (t) => st.beurten.filter((b) => b.team === t.id && b.klaar).reduce((s, b) => s + punten(b), 0);
+
+  function opBericht(m) {
+    if (!m || !m.type) return;
+    if (m.type === "meld") {
+      let t = team(m.id);
+      const vrij = S.TEAMKLEUREN.find((k) => !st.teams.some((x) => x.kleur === k));
+      if (!t && vrij && st.fase === "lobby" && !(st.weg || []).includes(m.id)) {
+        t = { id: m.id, naam: String(m.naam || "Team").slice(0, 16), kleur: vrij, spelers: [] };
+        st.teams.push(t);
+      }
+      // Spelers mogen in de lobby nog worden aangepast.
+      if (t && st.fase === "lobby" && Array.isArray(m.spelers)) t.spelers = schoon(m.spelers);
+      if (t && st.fase === "lobby") { bewaar(); tekenLobby(); }
+      zend();
+    }
+    const b = nu();
+    // De uitlegger start zelf de tijd.
+    if (m.type === "start" && st.fase === "klaar" && b && b.team === m.id && m.beurt === st.beurt) { onthoud(); startAftel(); }
+    // Woord goed of toch niet (de uitlegger tikt het aan op de telefoon).
+    if (m.type === "tik" && b && b.team === m.id && m.beurt === st.beurt && (st.fase === "loopt" || st.fase === "telling")) {
+      const i = Math.round(Number(m.i));
+      if (i >= 0 && i < N) zet(i, !!m.goed);
+    }
+    if (m.type === "vraag") zend();
+  }
+
+  function zend() {
+    const b = nu();
+    const t = b ? team(b.team) : null;
+    const bericht = {
+      type: "staat", fase: st.fase, beurt: st.beurt, aantal: st.fase === "lobby" ? 0 : st.beurten.length,
+      ronde: b ? b.ronde : 0, rondes: rondes(), doel: DOEL, n: N,
+      aanZet: b ? b.team : null, aanZetNaam: t ? t.naam : "", aanZetKleur: t ? t.kleur : "", uitlegger: b ? uitlegger(b) : "",
+      rest: st.fase === "loopt" ? (st.pauze ? st.restMs : Math.max(0, st.tot - Date.now())) : st.fase === "aftel" ? Math.max(0, st.tot - Date.now()) : 0,
+      totaalMs: BEURT_MS, pauze: !!st.pauze, weg: st.weg || [],
+      goed: b ? b.goed : [],
+      teams: st.teams.map((x) => ({ id: x.id, naam: x.naam, kleur: x.kleur, totaal: totaal(x), spelers: x.spelers || [] })),
+      klaarOp: !!st.klaarOp,
+    };
+    // De woorden alleen tijdens en na de beurt; alleen de telefoon van het team dat aan de beurt is laat ze zien.
+    if (b && (st.fase === "loopt" || st.fase === "telling")) bericht.woorden = b.kaart.map((x) => x.w);
+    verb.stuur(bericht);
+  }
+  setInterval(zend, 2000);
+
+  // ---------- Zandloper ----------
+  $("loperplek").insertAdjacentHTML("afterbegin", S.loper("g"));
+  $("lobby-loper").innerHTML = S.loper("l");
+  const loper = $("loperplek").querySelector(".loper");
+  S.zand(loper, 1);
+  S.zand($("lobby-loper").querySelector(".loper"), 0.62);
+  $("lobby-loper").querySelector(".loper").classList.add("loopt");
+
+  function tik() {
+    requestAnimationFrame(tik);
+    if (document.body.dataset.fase !== st.fase) document.body.dataset.fase = st.fase;
+    if (st.fase === "aftel" && Date.now() >= st.tot) startBeurt();
+    if (st.fase !== "loopt") return;
+    const rest = st.pauze ? st.restMs : Math.max(0, st.tot - Date.now());
+    S.zand(loper, rest / BEURT_MS);
+    loper.classList.toggle("loopt", !st.pauze && rest > 0);
+    const sec = Math.ceil(rest / 1000);
+    $("sec").textContent = st.pauze ? "pauze" : sec;
+    $("sec").classList.toggle("bijna", !st.pauze && sec <= 5 && sec > 0);
+    if (!st.pauze && rest <= 0) eindeBeurt();
+  }
+  requestAnimationFrame(tik);
+
+  function scherm(id) { ["lobby", "spel", "einde"].forEach((s) => $(s).classList.toggle("aan", s === id)); }
+
+  // ---------- Verloop ----------
+  // lobby → klaar (wacht op de uitlegger) → aftel (3, 2, 1) → loopt → telling → klaar (volgende) … → einde
+  // Iedereen legt zijn eigen kaartje uit: de naam die het team invulde ("Jan J", "jan jansen")
+  // wordt gezocht bij de namen op de kaartjes. Lukt dat niet, dan krijgt de uitlegger een ander kaartje.
+  const gewoon = (x) => String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  // Wat de quizmaster in koppel.html heeft vastgezet gaat voor: { "jan": "Jan J", "piet": "" }.
+  const KOPPEL = "zandloper-koppel";
+  const koppel = () => { try { return JSON.parse(localStorage.getItem(KOPPEL)) || {}; } catch { return {}; } };
+  function eigenKaartje(naam, vrij) {
+    const n = gewoon(naam);
+    if (!n) return null;
+    const vast = koppel()[n];
+    if (vast !== undefined) return vast ? vrij.find((k) => k.van === vast) || null : null;
+    const op = (test) => vrij.filter((k) => test(gewoon(k.van)));
+    const exact = op((v) => v === n);
+    if (exact.length) return exact[0];
+    // "Daniëlle Visser" past bij "Daniëlle", "Rick Jansen" bij "Rick J". Alleen "Rick" niet: dat kan ook Rick S zijn.
+    const begin = op((v) => n.startsWith(v + " ") || n.startsWith(v) && v.includes(" "));
+    return begin.length === 1 ? begin[0] : null;
+  }
+  function beginSpel() {
+    st.rondes = 0; st.rondes = rondes();
+    const n = aantalBeurten();
+    const T = st.teams.length;
+    st.beurten = [];
+    for (let i = 0; i < n; i++) st.beurten.push({ team: st.teams[i % T].id, ronde: Math.floor(i / T) + 1, goed: Array(N).fill(false), klaar: false });
+    // Eerst ieders eigen kaartje, dan de overige kaartjes (door elkaar), daarna zo nodig losse kaarten.
+    let vrij = schud(VAST);
+    const eigen = st.beurten.map((b) => {
+      const k = eigenKaartje(uitlegger(b), vrij);
+      if (k) vrij = vrij.filter((x) => x !== k);
+      return k;
+    });
+    const rest = [...vrij, ...deel().map((kaart) => ({ nr: 0, van: "", foto: "", kaart }))];
+    st.beurten.forEach((b, i) => {
+      const k = eigen[i] || rest.shift();
+      Object.assign(b, { kaart: k.kaart, nr: k.nr, van: k.van, foto: k.foto });
+    });
+    st.reserve = rest.map((k) => k.kaart);
+    naarBeurt(0);
+  }
+
+  // Koppelt de quizmaster tijdens het spel namen aan kaartjes (koppel.html), dan krijgen de beurten die nog
+  // moeten komen opnieuw hun kaartje. Gespeelde beurten en de beurt die loopt blijven zoals ze zijn.
+  function herverdeel() {
+    if (!st.beurten.length || st.fase === "einde") return;
+    const open = (i) => i > st.beurt || (i === st.beurt && st.fase === "klaar");
+    const gebruikt = new Set(st.beurten.filter((b, i) => !open(i) && b.nr).map((b) => b.nr));
+    const losse = st.beurten.filter((b, i) => open(i) && !b.nr).map((b) => ({ nr: 0, van: "", foto: "", kaart: b.kaart }));
+    let vrij = schud(VAST.filter((k) => !gebruikt.has(k.nr)));
+    const eigen = st.beurten.map((b, i) => {
+      if (!open(i)) return null;
+      const k = eigenKaartje(uitlegger(b), vrij);
+      if (k) vrij = vrij.filter((x) => x !== k);
+      return k;
+    });
+    const rest = [...vrij, ...losse, ...(st.reserve || []).map((kaart) => ({ nr: 0, van: "", foto: "", kaart }))];
+    st.beurten.forEach((b, i) => {
+      if (!open(i)) return;
+      const k = eigen[i] || rest.shift();
+      if (k) Object.assign(b, { kaart: k.kaart, nr: k.nr, van: k.van, foto: k.foto, goed: Array(N).fill(false) });
+    });
+    st.reserve = rest.map((k) => k.kaart);
+    bewaar();
+    if (st.fase === "klaar") tekenSpel();
+    zend();
+  }
+  addEventListener("storage", (e) => {
+    if (e.key !== KOPPEL) return;
+    if (st.fase === "lobby") tekenLobby(); else herverdeel();
+  });
+
+  function naarBeurt(i) {
+    st.beurt = i; st.fase = "klaar"; st.pauze = false; st.tot = 0;
+    bewaar();
+    scherm("spel");
+    tekenSpel();
+    zend();
+  }
+
+  function startAftel() {
+    if (st.fase !== "klaar") return;
+    st.fase = "aftel"; st.tot = Date.now() + (RUSTIG ? 300 : AFTEL_MS);
+    bewaar();
+    tekenSpel();
+    zend();
+    // De zandloper draait om.
+    S.zand(loper, 0);
+    loper.classList.remove("draai"); void loper.getBoundingClientRect();
+    setTimeout(() => { loper.classList.add("draai"); S.zand(loper, 1); }, 30);
+    if (!RUSTIG) [3, 2, 1].forEach((c, k) => setTimeout(() => { if (st.fase === "aftel") $("aftel").innerHTML = `<span>${c}</span>`; }, k * 1000));
+    $("aftel").classList.add("aan");
+    // Ook als het venster even niet tekent (ander venster ervoor), start de beurt op tijd.
+    setTimeout(startBeurt, Math.max(0, st.tot - Date.now()) + 50);
+  }
+
+  function startBeurt() {
+    if (st.fase !== "aftel") return;
+    st.fase = "loopt"; st.tot = Date.now() + BEURT_MS; st.restMs = BEURT_MS;
+    $("aftel").classList.remove("aan"); $("aftel").innerHTML = "";
+    bewaar();
+    tekenSpel();
+    zend();
+  }
+
+  function eindeBeurt() {
+    if (st.fase !== "loopt") return;
+    st.fase = "telling"; st.pauze = false;
+    bewaar();
+    S.zand(loper, 0);
+    loper.classList.remove("loopt");
+    $("sec").textContent = "0"; $("sec").classList.remove("bijna");
+    tekenSpel(true);
+    zend();
+  }
+
+  function zet(i, goed) {
+    const b = nu();
+    if (!b || b.goed[i] === goed) return;
+    b.goed[i] = goed;
+    bewaar();
+    tekenKaarten();
+    if (st.fase === "telling") tekenScore();
+    zend();
+    // Alles geraden vóór de tijd om is: de beurt stopt meteen.
+    if (st.fase === "loopt" && b.goed.every(Boolean)) setTimeout(() => { if (st.fase === "loopt" && nu().goed.every(Boolean)) { onthoud(); eindeBeurt(); } }, 900);
+  }
+
+  function volgende() {
+    if (st.fase === "lobby") { if (st.teams.length) { onthoud(); beginSpel(); } return; }
+    if (st.fase === "klaar") { onthoud(); startAftel(); return; }
+    if (st.fase === "aftel") return;
+    if (st.fase === "loopt") { onthoud(); eindeBeurt(); return; }
+    if (st.fase === "telling") {
+      onthoud();
+      nu().klaar = true;
+      const rondeOm = (st.beurt + 1) % st.teams.length === 0;
+      // Klaar als na de ronde één team bovenaan staat met het doel gehaald; bij gelijkspel nog een ronde.
+      const hoog = Math.max(...st.teams.map(totaal));
+      if (DOEL && rondeOm && hoog >= DOEL && st.teams.filter((t) => totaal(t) === hoog).length === 1) finale();
+      else if (st.beurt + 1 < st.beurten.length) naarBeurt(st.beurt + 1);
+      else finale();
+    }
+  }
+
+  // ---------- Tekenen ----------
+  function tekenSpel(feest) {
+    document.body.dataset.fase = st.fase;
+    const b = nu(); if (!b) return;
+    const t = team(b.team) || { naam: "?", kleur: "#fff" };
+    const T = st.teams.length;
+    $("beurtlabel").innerHTML = DOEL ? `Ronde <b>${b.ronde}</b> · eerst naar <b>${DOEL}</b> punten` : `Ronde <b>${b.ronde}</b> van ${rondes()} · beurt <b>${st.beurt + 1}</b> van ${st.beurten.length}`;
+    $("wie").innerHTML = `<span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>${S.esc(t.naam)}`;
+    $("wie").style.color = t.kleur;
+    const naam = uitlegger(b);
+    const wie = naam ? `<b>${S.esc(naam)}</b>` : `De <b>${["eerste", "tweede", "derde", "vierde", "vijfde", "zesde"][b.ronde - 1] || b.ronde + "e"} uitlegger</b>`;
+    const sub = {
+      klaar: `${wie} legt uit en pakt de telefoon. Kijk niet mee! Klaar? Tik op <b>Start</b>.`,
+      aftel: "Daar gaat ie…",
+      loopt: naam ? `${wie} legt uit, de rest van het team raadt.` : "Leg uit! De rest van het team raadt.",
+      telling: "De tijd is om.",
+    }[st.fase] || "";
+    $("wie-sub").innerHTML = sub;
+    // Het kaartje van een collega: foto en naam (alleen op het grote scherm).
+    $("kaartvan").hidden = !b.van;
+    if (b.van) $("kaartvan").innerHTML = `${b.foto ? `<img src="${S.esc(Eigen.bron(b.foto))}" alt="" onerror="this.remove()">` : ""}<figcaption>Kaartje van <b>${S.esc(b.van)}</b></figcaption>`;
+    const twee = (x) => String(x).padStart(2, "0");
+    $("fnr").textContent = b.nr ? `${twee(b.nr)} / ${twee(VAST.length)}` : "";
+    $("pauzevlak").classList.toggle("aan", st.fase === "loopt" && st.pauze);
+    if (st.fase === "klaar") { S.zand(loper, 0); loper.classList.remove("loopt", "draai"); $("sec").textContent = ZC.seconden; $("sec").classList.remove("bijna"); }
+    if (st.fase === "telling") { S.zand(loper, 0); $("sec").textContent = "0"; }
+    tekenKaarten(true);
+    tekenScore(feest);
+    tekenChips();
+    void T;
+  }
+
+  function tekenKaarten(opnieuw) {
+    const b = nu(); if (!b) return;
+    const k = $("kaarten");
+    if (opnieuw || k.children.length !== N) {
+      k.innerHTML = b.kaart.map((x, i) => `<div class="kaartje" data-i="${i}"><div class="rug"><span class="bol"></span><span class="streep"></span></div><div class="voor"><span class="bol"></span><span class="vink">✓</span><span class="w">${S.esc(x.w)}</span></div></div>`).join("");
+    }
+    // Tijdens de beurt: een geraden woord draait om, maar het woord zelf blijft geheim (een verkeerde tik verraadt niets).
+    // Na de beurt: alle kaarten open, geraden in goud.
+    const open = st.fase === "telling";
+    [...k.children].forEach((el, i) => {
+      const goed = b.goed[i];
+      el.classList.toggle("om", open || goed);
+      el.classList.toggle("goed", goed);
+      el.classList.toggle("mis", open && !goed);
+      el.classList.toggle("verstopt", !open);
+      if (open) el.style.transitionDelay = (i * 120) + "ms"; else el.style.transitionDelay = "";
+    });
+    if (open) pasWoordenAan();
+  }
+
+  // Lange woorden ("Orderbevestiging") niet midden in het woord afbreken: dan de letter kleiner.
+  function pasWoordenAan() {
+    $("kaarten").querySelectorAll(".w").forEach((w) => {
+      w.style.fontSize = "";
+      let px = parseFloat(getComputedStyle(w).fontSize);
+      const langste = w.textContent.split(/\s+/).sort((a, b) => b.length - a.length)[0];
+      const meet = document.createElement("span");
+      meet.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:inherit";
+      meet.textContent = langste;
+      w.appendChild(meet);
+      while (meet.offsetWidth > w.clientWidth && px > 10) { px -= 1; w.style.fontSize = px + "px"; }
+      meet.remove();
+    });
+  }
+  window.addEventListener("resize", () => { if (st.fase === "telling") pasWoordenAan(); });
+
+  let gevierd = -1;
+  function tekenScore(feest) {
+    const b = nu();
+    const s = $("score");
+    if (!b || st.fase !== "telling") { s.textContent = ""; return; }
+    const n = b.goed.filter(Boolean).length;
+    const t = team(b.team);
+    s.innerHTML = n === N ? `Alles geraden! +${punten(b)}${ZC.bonus ? ` <span class="zacht" style="font-size:.5em">(${n} + ${ZC.bonus} bonus)</span>` : ""}` : n ? `+${n} ${n === 1 ? "punt" : "punten"} voor ${S.esc(t.naam)}` : "Geen punten deze keer";
+    if (feest) { s.classList.remove("knal"); void s.offsetWidth; s.classList.add("knal"); }
+    tekenChips();
+    if (feest && gevierd !== st.beurt && n >= 3) {
+      gevierd = st.beurt;
+      const r = $("kaarten").getBoundingClientRect();
+      setTimeout(() => confetti({ particleCount: n === N ? 220 : 90, spread: n === N ? 110 : 70, origin: { x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight }, colors: [...KLEUREN, t.kleur] }), N * 120 + 300);
+    }
+  }
+
+  function pil(t, extra, tekst) {
+    return `<span class="pil ${extra || ""}" style="--k:${t.kleur}"><span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>${S.esc(t.naam)}${tekst === undefined ? "" : `<b>${tekst}</b>`}</span>`;
+  }
+  function tekenChips() {
+    const b = nu();
+    $("chips").innerHTML = st.teams.map((t) => {
+      // Tijdens de telling telt de beurt al mee in de stand.
+      const extra = st.fase === "telling" && b && b.team === t.id ? punten(b) : 0;
+      return pil(t, b && b.team === t.id ? "aanzet" : "", S.getal(totaal(t) + extra));
+    }).join("");
+  }
+
+  let lobbyGetoond = 0;
+  function tekenLobby() {
+    const url = new URL("team.html?k=" + st.kamer, (window.SPEL_CONFIG || {}).teamUrl || location.href).toString();
+    const qr = qrcode(0, "M"); qr.addData(url); qr.make();
+    $("qr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+    $("qr").title = url;
+    $("code").textContent = st.kamer;
+    $("l-woorden").textContent = N;
+    $("l-seconden").textContent = ZC.seconden;
+    $("l-rondes").textContent = rondes();
+    if (DOEL) $("l-beurten").innerHTML = `Wie na een ronde als eerste <b>${DOEL} punten</b> heeft, wint. De ronde wordt altijd uitgespeeld, zodat iedereen even vaak aan de beurt was.`;
+    $("l-bonus").innerHTML = ZC.bonus ? `, alles geraden is <b>${N + ZC.bonus} punten</b>` : "";
+    $("lobby-teams").innerHTML = st.teams.map((t, i) => `<div class="lteam">${pil(t, i >= lobbyGetoond ? "ploft" : "").replace('<span class="pil', `<span title="Klik om dit team te verwijderen" data-id="${t.id}" class="pil weghaalbaar`)}<div class="spelers">${(t.spelers || []).length ? t.spelers.map(S.esc).join(" · ") : "nog geen spelers"}</div></div>`).join("");
+    lobbyGetoond = st.teams.length;
+    $("start").disabled = !st.teams.length;
+    const maxT = S.TEAMKLEUREN.length;
+    $("start-hint").textContent = !st.teams.length ? "Wachten op de teams…"
+      : st.teams.length + (st.teams.length === 1 ? " team doet mee" : " teams doen mee") + (st.teams.length >= maxT ? " (vol)" : " · nog plek voor " + (maxT - st.teams.length));
+    const weinig = st.teams.filter((t) => (t.spelers || []).length && t.spelers.length < rondes()).map((t) => t.naam);
+    const nodig = st.teams.length * rondes() * N;
+    $("waarschuwing").textContent = DOEL ? "" : st.teams.length && nodig > beschikbaar() * N
+      ? `Let op: ${st.teams.length} teams × ${rondes()} rondes × ${N} woorden = ${nodig}, maar in de woordenlijst staan er ${beschikbaar() * N}. Dan worden het ${aantalBeurten()} beurten in plaats van ${st.teams.length * rondes()}.`
+      : weinig.length ? `${weinig.join(" en ")}: minder dan ${rondes()} spelers, dus iemand legt twee keer uit.`
+      : zonderKaartje().length ? `Geen eigen kaartje gevonden voor ${zonderKaartje().join(", ")}. ${zonderKaartje().length === 1 ? "Die krijgt" : "Zij krijgen"} een ander kaartje (of vul de naam in zoals op het kaartje, bijvoorbeeld "Rick J").` : "";
+  }
+  // Spelers die als uitlegger aan de beurt komen maar wier naam bij geen enkel kaartje past.
+  function zonderKaartje() {
+    if (!VAST.length) return [];
+    const namen = st.teams.flatMap((t) => (t.spelers || []).slice(0, rondes()));
+    let vrij = VAST.slice();
+    return namen.filter((naam) => { const k = eigenKaartje(naam, vrij); if (k) vrij = vrij.filter((x) => x !== k); return !k; });
+  }
+
+  function finale() {
+    st.fase = "einde";
+    if (window.KQ) KQ.uitslag(Object.fromEntries(st.teams.map((t) => [t.id, totaal(t)])));
+    bewaar();
+    scherm("einde");
+    document.body.dataset.fase = "einde";
+    const rang = [...st.teams].sort((a, b) => totaal(b) - totaal(a));
+    const n = rang.length;
+    const plaatsVan = (t) => 1 + st.teams.filter((x) => totaal(x) > totaal(t)).length;
+    $("stand").innerHTML = rang.map((t, i) =>
+      `<div class="rij ${plaatsVan(t) === 1 ? "eerste" : ""}" style="animation-delay:${(n - 1 - i) * 650 + 300}ms"><span class="plaats">${plaatsVan(t)}</span><span class="stip" style="background:${t.kleur};color:${t.kleur}"></span><span class="naam">${S.esc(t.naam)}</span><b>${S.getal(totaal(t))}</b></div>`
+    ).join("");
+    // Weetje: de beste beurt en hoeveel woorden er samen geraden zijn.
+    const samen = st.beurten.reduce((s, b) => s + b.goed.filter(Boolean).length, 0);
+    const beste = Math.max(0, ...st.beurten.map((b) => b.goed.filter(Boolean).length));
+    const besten = [...new Set(st.beurten.filter((b) => beste && b.goed.filter(Boolean).length === beste).map((b) => (team(b.team) || {}).naam))];
+    $("weetje").innerHTML = `Samen <b>${samen}</b> van de ${st.beurten.filter((b) => b.klaar).length * N} woorden geraden.` + (beste ? ` Beste beurt: <b>${beste}</b> ${beste === 1 ? "woord" : "woorden"}, door ${besten.map(S.esc).join(" en ")}.` : "");
+    $("weetje").style.animation = `rij 700ms var(--veer) ${(n - 1) * 650 + 900}ms both`;
+    const klaarOp = (n - 1) * 650 + 700;
+    st.klaarOp = false;
+    setTimeout(() => {
+      st.klaarOp = true; zend();
+      confetti({ particleCount: 200, spread: 100, origin: { y: 0.6 }, colors: KLEUREN });
+      setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.8 }, colors: KLEUREN }), 300);
+      setTimeout(() => confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.8 }, colors: KLEUREN }), 300);
+    }, klaarOp);
+    zend();
+  }
+
+  // ---------- Terugzetten (Backspace) ----------
+  const TERUG = "zandloper-terug-" + st.kamer;
+  function stapels() { try { return JSON.parse(sessionStorage.getItem(TERUG)) || []; } catch { return []; } }
+  function onthoud() {
+    const k = JSON.parse(JSON.stringify(st));
+    if (k.fase === "loopt" && !k.pauze) k.restMs = Math.max(0, k.tot - Date.now());
+    if (k.fase === "aftel") k.fase = "klaar";
+    const l = stapels(); l.push(k);
+    sessionStorage.setItem(TERUG, JSON.stringify(l.slice(-15)));
+  }
+  function terug() {
+    const l = stapels(); const k = l.pop();
+    if (!k) { toonMelding("Er is niets om terug te zetten"); return; }
+    sessionStorage.setItem(TERUG, JSON.stringify(l));
+    // Een lopende beurt gaat verder met de tijd die er toen nog was (minstens 5 seconden), op pauze.
+    if (k.fase === "loopt") { k.restMs = Math.max(k.restMs || 0, 5000); k.pauze = true; }
+    st = k; bewaar();
+    sessionStorage.setItem("zandloper-melding", "Teruggezet");
+    location.reload();
+  }
+  let meldKlok = null;
+  function toonMelding(tekst) {
+    $("melding").textContent = tekst;
+    $("melding").classList.remove("aan"); void $("melding").offsetWidth; $("melding").classList.add("aan");
+    clearTimeout(meldKlok); meldKlok = setTimeout(() => $("melding").classList.remove("aan"), 2200);
+  }
+
+  function pauze() {
+    if (st.fase !== "loopt") return;
+    if (!st.pauze) { st.restMs = Math.max(0, st.tot - Date.now()); st.pauze = true; }
+    else { st.tot = Date.now() + st.restMs; st.pauze = false; }
+    $("pauzevlak").classList.toggle("aan", st.pauze);
+    bewaar();
+    zend();
+  }
+
+  // ---------- Bediening ----------
+  let hulpKlok = null;
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    const k = e.key.toLowerCase();
+    document.body.classList.add("hulp-aan");
+    clearTimeout(hulpKlok); hulpKlok = setTimeout(() => document.body.classList.remove("hulp-aan"), 4000);
+    if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); if (st.fase === "einde" && window.KQ && KQ.actief) KQ.verder(); else volgende(); }
+    else if (k === "p") pauze();
+    else if (e.key === "Backspace") { e.preventDefault(); terug(); }
+    else if (/^[1-9]$/.test(e.key) && (st.fase === "loopt" || st.fase === "telling")) {
+      // De quizmaster corrigeert: woord 1 t/m 5 goed of fout.
+      const i = Number(e.key) - 1;
+      if (i < N) { onthoud(); zet(i, !nu().goed[i]); }
+    }
+  });
+  $("lobby-teams").onclick = (e) => {
+    const el = e.target.closest("[data-id]");
+    if (!el || st.fase !== "lobby") return;
+    const t = team(el.dataset.id);
+    if (!t || !confirm(`Team "${t.naam}" verwijderen?`)) return;
+    st.teams = st.teams.filter((x) => x.id !== t.id);
+    (st.weg ||= []).push(t.id);
+    lobbyGetoond = Math.min(lobbyGetoond, st.teams.length);
+    bewaar(); tekenLobby(); zend();
+  };
+  $("start").onclick = () => { $("start").blur(); volgende(); };
+  $("nieuw").onclick = () => {
+    $("nieuw").blur(); // anders klikt de spatiebalk hem daarna opnieuw aan
+    if (confirm("Nieuw spel beginnen? De teams en scores worden gewist en er komt een nieuwe code.")) { localStorage.removeItem(OPSLAG); location.reload(); }
+  };
+
+  // ---------- Opstarten (ook na herladen midden in het spel) ----------
+  const m = sessionStorage.getItem("zandloper-melding");
+  if (m) { sessionStorage.removeItem("zandloper-melding"); setTimeout(() => toonMelding(m), 300); }
+  if (st.fase === "aftel") st.fase = "klaar"; // herladen tijdens het aftellen: opnieuw starten
+  if (st.fase === "lobby") { scherm("lobby"); tekenLobby(); }
+  else if (st.fase === "einde") finale();
+  else {
+    scherm("spel"); tekenSpel();
+    if (st.fase === "loopt") { $("pauzevlak").classList.toggle("aan", st.pauze); }
+  }
+  zend();
+});
+</script>
+</body>
+</html>

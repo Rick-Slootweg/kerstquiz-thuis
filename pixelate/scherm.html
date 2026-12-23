@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixelate · Kerstquiz</title>
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body class="grootscherm">
+
+<div id="modus"></div>
+
+<section id="lobby" class="scherm aan">
+  <div>
+    <div class="label">Kerstquiz Leeff &amp; Gift Stories</div>
+    <h1>Pixe<em>late</em></h1>
+    <p class="uitleg">
+      Een bekende foto, eerst zo grof dat je er niets van ziet. Elke <b><span id="seconden"></span> seconden</b> wordt hij scherper.
+      Denk je het te weten? Druk op de knop op je telefoon of tablet en zeg het antwoord hardop.
+      Hoe grover de foto, hoe meer punten: tot <b><span id="max-punten"></span></b> punten per foto, <b><span id="aantal-fotos"></span></b>.
+    </p>
+    <div class="teams" id="lobby-teams"></div>
+    <div class="zacht" id="start-hint"></div>
+    <p style="margin-top: 24px"><button class="knop" id="start" disabled>Start de ronde <kbd style="font:inherit;opacity:.55;margin-left:.6em">spatie</kbd></button></p>
+  </div>
+  <div class="qrkaart">
+    <div id="qr"></div>
+    <div class="label">1 telefoon of tablet per team · code</div>
+    <div id="code"></div>
+  </div>
+</section>
+
+<section id="spel" class="scherm">
+  <div class="kop">
+    <div>
+      <div class="label">Pixelate</div>
+      <h2 id="foto-label"></h2>
+    </div>
+    <div class="nu">
+      <div class="label">Nu waard</div>
+      <div class="groot cijfer"><span id="nu-punten">0</span><small id="nu-punten-woord">punten</small></div>
+      <div class="pips" id="pips"></div>
+    </div>
+  </div>
+
+  <div id="podium">
+    <div id="foto-kader">
+      <canvas id="cv"></canvas>
+      <div id="intro"><div><div class="label" id="intro-label"></div><h2 id="intro-titel"></h2></div></div>
+      <div id="pauzevlak"><div>Pauze</div></div>
+      <div id="foutvlak"><div><div class="woord">Fout</div><div class="wie" id="fout-team"></div></div></div>
+    </div>
+    <div id="buzz">
+      <div><div class="vraag">Ik weet het!</div><div class="wie"><span class="stip" id="buzz-stip"></span><span id="buzz-naam"></span></div></div>
+      <div class="knoppen">
+        <button class="knop goed" id="knop-goed">Goed <kbd>J</kbd></button>
+        <button class="knop fout" id="knop-fout">Fout <kbd>N</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="balkrij">
+    <div id="balk"><i></i></div>
+    <div id="uitslagregel"><div id="antwoord"></div><div id="wie-punten"></div></div>
+  </div>
+
+  <div id="chips"></div>
+</section>
+
+<section id="einde" class="scherm">
+  <div><div class="label">Pixelate</div><h1>De <em>eindstand</em></h1></div>
+  <div id="stand"></div>
+</section>
+
+<div id="hulp">Spatie: scherper of volgende · J: goed · N: fout · P: pauze · Backspace: laatste stap terug</div>
+<div id="melding"></div>
+<button class="knop omlijnd" id="nieuw">Nieuw spel</button>
+
+<script src="config.js"></script>
+<script src="instellingen.js"></script>
+<script src="fotos.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/qrcode.min.js"></script>
+<script src="lib/confetti.min.js"></script>
+<script src="ingebed.js"></script>
+<script src="eigen.js"></script>
+<script src="gedeeld.js"></script>
+<script>
+Eigen.start(function () {
+  const S = window.Spel;
+  const PC = window.PIXEL_CONFIG;
+  const FOTOS = window.PIXEL_FOTOS || [];
+  // Proeffoto's (nummer 00 in foto-bron) staan vooraan, leggen het spel uit en tellen niet mee.
+  const PROEF = FOTOS.filter((f) => f.proef).length;
+  const ECHT = FOTOS.length - PROEF;
+  const isProef = (i) => !!(FOTOS[i] && FOTOS[i].proef);
+  const fotoNaam = (i) => isProef(i) ? "Proefronde" : "Foto " + (i + 1 - PROEF) + " van " + ECHT;
+  const FASEN = PC.fasen;
+  const FASE_MS = PC.faseSeconden * 1000;
+  const INTRO_MS = 1800;
+  const OPSLAG = "pixel-scherm" + (window.KQ && KQ.actief ? "-kq" : ""); // in De Kerstquiz een eigen bewaarplek
+  const $ = (id) => document.getElementById(id);
+  const confetti = window.confetti ? window.confetti.create(Object.assign(document.body.appendChild(document.createElement("canvas")), { className: "confetti" }), { resize: true }) : () => {};
+
+  // ---------- Toestand ----------
+  if (new URLSearchParams(location.search).has("nieuw")) {
+    localStorage.removeItem(OPSLAG);
+    history.replaceState(null, "", location.pathname);
+  }
+  let st = laad();
+  if (window.KQ && KQ.actief && st && st.kamer !== KQ.kamer) st = null; // nieuwe Kerstquiz: vers beginnen
+  // Bewaard spel hoort bij een andere fotoset (foto's toegevoegd of weggehaald): opnieuw beginnen.
+  if (st && (st.fotoSet !== FOTOS.map((f) => f.src + f.antwoord).join("|") || st.foto >= FOTOS.length)) st = null;
+  if (!st) {
+    st = nieuw();
+    // In De Kerstquiz staan de teams al klaar, met dezelfde kleuren.
+    if (window.KQ && KQ.actief) st.teams = KQ.teams.slice(0, S.TEAMKLEUREN.length).map((t, i) => ({ id: t.id, naam: String(t.naam).slice(0, 16), kleur: t.kleur || S.TEAMKLEUREN[i], totaal: 0, spelers: t.spelers || [] }));
+    bewaar();
+  }
+  function nieuw() {
+    return { fotoSet: FOTOS.map((f) => f.src + f.antwoord).join("|"), kamer: window.KQ && KQ.actief ? KQ.kamer : S.willekeurigeCode(), fase: "lobby", foto: 0, stap: 0, introTot: 0, eindigtOp: 0, restMs: 0, pauze: false,
+             buzzer: null, buzzStap: 0, uitgesloten: {}, resultaat: {}, teams: [] };
+  }
+  function laad() { try { return JSON.parse(localStorage.getItem(OPSLAG)); } catch { return null; } }
+  function bewaar() { localStorage.setItem(OPSLAG, JSON.stringify(st)); }
+  let onthuld = false;
+
+  if (!FOTOS.length) { document.body.innerHTML = '<p style="padding:40px;font-size:1.4rem">Geen foto\'s gevonden. Zet ze in foto-bron/ en draai maak-fotos.py.</p>'; return; }
+
+  // ---------- Verbinding ----------
+  const verb = S.verbind("px-" + st.kamer, opBericht);
+  $("modus").textContent = verb.modus === "live" ? "" : "Testmodus: werkt alleen met tabbladen in deze browser";
+  const team = (id) => st.teams.find((t) => t.id === id);
+  const uit = () => (st.uitgesloten[st.foto] ||= []);
+
+  function opBericht(m) {
+    if (!m || !m.type) return;
+    if (m.type === "meld") {
+      let t = team(m.id);
+      const vrij = S.TEAMKLEUREN.find((k) => !st.teams.some((x) => x.kleur === k));
+      // Ook na de start kan een team nog aansluiten (met 0 punten). Een verwijderd team komt niet vanzelf terug.
+      if (!t && vrij && !(st.weg || []).includes(m.id)) {
+        t = { id: m.id, naam: String(m.naam || "Team").slice(0, 16), kleur: vrij, totaal: 0 };
+        st.teams.push(t);
+        bewaar();
+        if (st.fase === "lobby") tekenLobby(); else tekenChips();
+      }
+      zend();
+    }
+    if (m.type === "buzz" && st.fase === "raden" && !st.pauze && m.foto === st.foto && Date.now() >= st.introTot && !st.buzzer) {
+      if (!team(m.id) || uit().includes(m.id)) { zend(); return; }
+      st.buzzer = m.id;
+      st.buzzStap = st.stap;
+      st.restMs = Math.max(0, st.eindigtOp - Date.now());
+      st.fase = "buzz";
+      bewaar();
+      toonBuzz();
+      tekenChips();
+      zend();
+    }
+    if (m.type === "vraag") zend();
+  }
+
+  function zend() {
+    const b = {
+      type: "staat", fase: st.fase, foto: st.foto, totaal: FOTOS.length,
+      label: fotoNaam(st.foto), proef: isProef(st.foto),
+      introRest: st.fase === "raden" ? Math.max(0, st.introTot - Date.now()) : 0,
+      stap: st.stap, stappen: FASEN.length, punten: FASEN[st.stap].punten,
+      buzzer: st.buzzer, uitgesloten: uit(), pauze: !!st.pauze, weg: st.weg || [],
+      teams: st.teams.map((t) => ({ id: t.id, naam: t.naam, kleur: t.kleur, totaal: t.totaal })),
+      onthuld,
+    };
+    if ((st.fase === "uitslag" && onthuld) || st.fase === "einde") {
+      const r = st.resultaat[st.foto];
+      b.uitslag = { winnaar: r ? r.team : null, punten: r ? r.punten : 0, antwoord: FOTOS[st.foto].antwoord };
+    }
+    verb.stuur(b);
+  }
+  setInterval(zend, 2000);
+
+  // ---------- Pixelen ----------
+  const cv = $("cv");
+  const ctx = cv.getContext("2d");
+  let huidig = null;            // {img, basis, ratio}
+  let cur = FASEN[0].breedte;   // aantal blokken langs de langste zijde
+  let vol = 0;                  // 0..1: hoeveel van de scherpe foto erboven ligt
+  let anim = null;
+  let vuil = true;
+
+  const cache = FOTOS.map((f) => { const img = new Image(); img.src = Eigen.bron(f.src); return { img, basis: null }; });
+
+  function maakCanvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  function afm(c) { return [c.naturalWidth || c.width, c.naturalHeight || c.height]; }
+  // Verkleint in stappen van de helft, zodat het echt een gemiddelde per blok wordt en geen gekarteld resultaat.
+  function halveer(bron, bw, bh) {
+    let c = bron;
+    let [w, h] = afm(c);
+    while (w / 2 >= bw && h / 2 >= bh) {
+      w = Math.floor(w / 2); h = Math.floor(h / 2);
+      const n = maakCanvas(w, h);
+      n.getContext("2d").drawImage(c, 0, 0, w, h);
+      c = n;
+    }
+    const n = maakCanvas(bw, bh);
+    n.getContext("2d").drawImage(c, 0, 0, bw, bh);
+    return n;
+  }
+
+  async function laadFoto(i) {
+    const c = cache[i];
+    if (!c.basis) {
+      try { await c.img.decode(); } catch { await new Promise((r) => { c.img.onload = r; c.img.onerror = r; }); }
+      const [w, h] = afm(c.img);
+      const ratio = w / h;
+      const bw = ratio >= 1 ? 256 : Math.max(1, Math.round(256 * ratio));
+      const bh = ratio >= 1 ? Math.max(1, Math.round(256 / ratio)) : 256;
+      c.ratio = ratio;
+      c.basis = halveer(c.img, bw, bh);
+    }
+    huidig = c;
+    pasFormaatAan();
+  }
+
+  function pasFormaatAan() {
+    if (!huidig) return;
+    const ruimte = $("podium");
+    const maxB = ruimte.clientWidth * 0.98, maxH = ruimte.clientHeight * 0.98;
+    let b = maxB, h = b / huidig.ratio;
+    if (h > maxH) { h = maxH; b = h * huidig.ratio; }
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    cv.style.width = Math.round(b) + "px"; cv.style.height = Math.round(h) + "px";
+    cv.width = Math.round(b * dpr); cv.height = Math.round(h * dpr);
+    vuil = true;
+  }
+  window.addEventListener("resize", pasFormaatAan);
+  new ResizeObserver(() => pasFormaatAan()).observe($("podium"));
+
+  function teken() {
+    if (!huidig) return;
+    ctx.imageSmoothingEnabled = false;
+    const lang = Math.max(2, Math.round(cur));
+    const r = huidig.ratio;
+    const tw = Math.min(huidig.basis.width, r >= 1 ? lang : Math.max(1, Math.round(lang * r)));
+    const th = Math.min(huidig.basis.height, r >= 1 ? Math.max(1, Math.round(lang / r)) : lang);
+    const klein = halveer(huidig.basis, tw, th);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(klein, 0, 0, tw, th, 0, 0, cv.width, cv.height);
+    if (vol > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.globalAlpha = vol;
+      ctx.drawImage(huidig.img, 0, 0, cv.width, cv.height);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  // Beweegt het aantal blokken (op logaritmische schaal, zo voelt het gelijkmatig) of de scherpte van a naar b.
+  function animeer(wat, naar, ms) {
+    return new Promise((klaar) => {
+      const van = wat === "cur" ? cur : vol;
+      anim = { wat, van, naar, start: performance.now(), ms, klaar };
+    });
+  }
+  function stapAnim(nu) {
+    if (!anim) return;
+    const p = Math.min(1, (nu - anim.start) / anim.ms);
+    const e = 1 - Math.pow(1 - p, 3);
+    if (anim.wat === "cur") cur = Math.exp(Math.log(anim.van) + (Math.log(anim.naar) - Math.log(anim.van)) * e);
+    else vol = anim.van + (anim.naar - anim.van) * e;
+    vuil = true;
+    if (p >= 1) { const k = anim.klaar; anim = null; k(); }
+  }
+
+  // ---------- Tijdlijn ----------
+  function tik(nu) {
+    requestAnimationFrame(tik);
+    if (document.body.dataset.fase !== st.fase) document.body.dataset.fase = st.fase;
+    const t = Date.now();
+    if (st.fase === "raden" && !st.pauze && t >= st.introTot && t >= st.eindigtOp) volgendeStap();
+    stapAnim(nu);
+    if (vuil) { vuil = false; teken(); }
+    if (st.fase === "raden" || st.fase === "buzz") {
+      let rest;
+      if (st.fase === "buzz" || st.pauze) rest = st.restMs;
+      else if (t < st.introTot) rest = FASE_MS;
+      else rest = Math.max(0, st.eindigtOp - t);
+      $("balk").firstElementChild.style.transform = "scaleX(" + Math.max(0, Math.min(1, rest / FASE_MS)).toFixed(4) + ")";
+    }
+  }
+  requestAnimationFrame(tik);
+
+  function scherm(id) { ["lobby", "spel", "einde"].forEach((s) => $(s).classList.toggle("aan", s === id)); }
+
+  async function startFoto(i, direct) {
+    st.foto = i; st.stap = 0; st.fase = "raden"; st.buzzer = null; st.pauze = false;
+    st.introTot = Date.now() + (direct ? 0 : INTRO_MS);
+    st.eindigtOp = st.introTot + FASE_MS;
+    st.restMs = FASE_MS;
+    onthuld = false;
+    bewaar();
+    scherm("spel");
+    toonKop();
+    $("uitslagregel").classList.remove("aan");
+    $("balk").style.display = "";
+    $("buzz").classList.remove("aan");
+    $("pauzevlak").classList.remove("aan");
+    if (confetti.reset) confetti.reset();
+    cur = FASEN[0].breedte; vol = 0; anim = null;
+    await laadFoto(i);
+    vuil = true;
+    if (!direct) {
+      $("intro-label").textContent = isProef(i) ? "Telt nog niet mee" : "Pixelate";
+      $("intro-titel").textContent = fotoNaam(i);
+      $("intro").classList.remove("aan"); void $("intro").offsetWidth; $("intro").classList.add("aan");
+    }
+    tekenChips();
+    zend();
+  }
+
+  function toonKop() {
+    $("foto-label").textContent = fotoNaam(st.foto);
+    $("nu-punten").textContent = FASEN[st.stap].punten;
+    $("nu-punten-woord").textContent = FASEN[st.stap].punten === 1 ? "punt" : "punten";
+    $("pips").innerHTML = FASEN.map((_, i) => `<i class="${i <= st.stap ? "klaar" : ""}"></i>`).join("");
+  }
+
+  function volgendeStap() {
+    if (st.stap >= FASEN.length - 1) { eindeFoto(null, 0); return; }
+    st.stap++;
+    st.eindigtOp = Date.now() + FASE_MS;
+    st.restMs = FASE_MS;
+    bewaar();
+    animeer("cur", FASEN[st.stap].breedte, 650);
+    toonKop();
+    zend();
+  }
+
+  function toonBuzz() {
+    const t = team(st.buzzer);
+    $("buzz").style.setProperty("--k", t.kleur);
+    $("buzz-stip").style.cssText = `background:${t.kleur};color:${t.kleur}`;
+    $("buzz-naam").textContent = t.naam;
+    $("buzz").classList.remove("aan"); void $("buzz").offsetWidth; $("buzz").classList.add("aan");
+    $("balk").classList.add("stil");
+    if (navigator.vibrate) navigator.vibrate(0);
+  }
+
+  function goed() {
+    if (st.fase !== "buzz") return;
+    onthoud();
+    const t = team(st.buzzer);
+    const punten = FASEN[st.buzzStap].punten;
+    if (!isProef(st.foto)) t.totaal += punten;
+    $("buzz").classList.remove("aan");
+    eindeFoto(t.id, punten);
+  }
+
+  function fout() {
+    if (st.fase !== "buzz") return;
+    onthoud();
+    const t = team(st.buzzer);
+    uit().push(t.id);
+    $("fout-team").textContent = t.naam;
+    $("foutvlak").style.setProperty("--k", t.kleur);
+    $("foutvlak").classList.remove("aan"); void $("foutvlak").offsetWidth; $("foutvlak").classList.add("aan");
+    if (!isProef(st.foto)) t.totaal -= PC.foutAftrek || 0;
+    st.buzzer = null;
+    $("buzz").classList.remove("aan");
+    $("balk").classList.remove("stil");
+    $("foto-kader").classList.remove("schud"); void $("foto-kader").offsetWidth; $("foto-kader").classList.add("schud");
+    if (st.teams.every((x) => uit().includes(x.id))) { eindeFoto(null, 0); return; }
+    st.fase = "raden";
+    st.eindigtOp = Date.now() + st.restMs;
+    bewaar();
+    tekenChips();
+    zend();
+  }
+
+  async function eindeFoto(winnaarId, punten) {
+    st.fase = "uitslag";
+    st.resultaat[st.foto] = { team: winnaarId, punten };
+    st.buzzer = null;
+    onthuld = false;
+    bewaar();
+    $("balk").style.display = "none";
+    $("balk").classList.remove("stil");
+    $("buzz").classList.remove("aan");
+    zend();
+    await animeer("cur", 200, 900);
+    await animeer("vol", 1, 700);
+    const w = winnaarId ? team(winnaarId) : null;
+    toonUitslag(w, punten);
+    if (w) {
+      confetti({ particleCount: 140, spread: 80, origin: { y: 0.55 }, colors: ["#ffd23f", "#ffffff", w.kleur] });
+      setTimeout(() => confetti({ particleCount: 70, angle: 60, spread: 60, origin: { x: 0, y: 0.7 } }), 250);
+      setTimeout(() => confetti({ particleCount: 70, angle: 120, spread: 60, origin: { x: 1, y: 0.7 } }), 250);
+    }
+    onthuld = true;
+    bewaar();
+    tekenChips(w && w.id);
+    zend();
+  }
+
+  // De uitslag onder de scherpe foto: het team dat het had groot in beeld, of dat niemand het had.
+  function toonUitslag(w, punten) {
+    const antwoord = FOTOS[st.foto].antwoord;
+    $("antwoord").textContent = antwoord;
+    $("antwoord").style.display = antwoord ? "" : "none";
+    const woord = punten === 1 ? "punt" : "punten";
+    $("wie-punten").innerHTML = isProef(st.foto)
+      ? (w ? `<span class="zin">Goed, ${S.esc(w.naam)}! Dat was <b>${punten}</b> ${woord} geweest. De echte ronde begint nu.</span>`
+           : `<span class="zin">Niemand had het. Zo werkt het: hoe eerder je drukt, hoe meer punten.</span>`)
+      : w ? `<span class="stempel" style="--k:${w.kleur}"><span class="stip" style="background:${w.kleur};color:${w.kleur}"></span>${S.esc(w.naam)}<b>+${punten}</b></span>`
+          : `<span class="niemand">Niemand had het!</span>`;
+    $("uitslagregel").classList.add("aan");
+  }
+
+  function volgende() {
+    if (st.fase === "lobby") { if (st.teams.length) startFoto(0); return; }
+    if (st.fase === "raden") {
+      if (Date.now() < st.introTot) return;
+      onthoud();
+      volgendeStap();
+      return;
+    }
+    if (st.fase === "uitslag" && onthuld) {
+      onthoud();
+      if (st.foto + 1 < FOTOS.length) startFoto(st.foto + 1);
+      else finale();
+    }
+  }
+
+  // ---------- Terugzetten (Backspace): een verkeerde toets is zo hersteld ----------
+  const TERUG = "pixel-terug-" + st.kamer;
+  function stapels() { try { return JSON.parse(sessionStorage.getItem(TERUG)) || []; } catch { return []; } }
+  function onthoud() {
+    const k = JSON.parse(JSON.stringify(st));
+    if (k.fase === "raden" && !k.pauze) k.restMs = Math.max(0, k.eindigtOp - Date.now());
+    const l = stapels(); l.push(k);
+    sessionStorage.setItem(TERUG, JSON.stringify(l.slice(-15)));
+  }
+  function terug() {
+    const l = stapels(); const k = l.pop();
+    if (!k) { toonMelding("Er is niets om terug te zetten"); return; }
+    sessionStorage.setItem(TERUG, JSON.stringify(l));
+    if (k.fase === "raden") { k.introTot = 0; k.eindigtOp = Date.now() + (k.restMs || FASE_MS); }
+    st = k; bewaar();
+    sessionStorage.setItem("pixel-melding", "Teruggezet");
+    location.reload();
+  }
+  let meldKlok = null;
+  function toonMelding(tekst) {
+    $("melding").textContent = tekst;
+    $("melding").classList.remove("aan"); void $("melding").offsetWidth; $("melding").classList.add("aan");
+    clearTimeout(meldKlok); meldKlok = setTimeout(() => $("melding").classList.remove("aan"), 2200);
+  }
+
+  function pauze() {
+    if (st.fase !== "raden") return;
+    if (!st.pauze) { st.restMs = Math.max(0, st.eindigtOp - Date.now()); st.pauze = true; }
+    else { st.eindigtOp = Date.now() + st.restMs; st.pauze = false; }
+    $("pauzevlak").classList.toggle("aan", st.pauze);
+    bewaar();
+    zend();
+  }
+
+  function pil(t, extra, tekst) {
+    return `<span class="pil ${extra || ""}" style="--k:${t.kleur}"><span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>${S.esc(t.naam)}${tekst === undefined ? "" : `<b>${tekst}</b>`}</span>`;
+  }
+
+  function tekenChips(winnaarId) {
+    $("chips").innerHTML = st.teams.map((t) => {
+      let extra = "";
+      if (t.id === winnaarId) extra = "wint";
+      else if (st.fase === "buzz" && st.buzzer === t.id) extra = "aan-zet";
+      else if (uit().includes(t.id) && st.fase !== "uitslag") extra = "uit";
+      return pil(t, extra, S.getal(t.totaal));
+    }).join("");
+  }
+
+  let lobbyGetoond = 0;
+  function tekenLobby() {
+    const url = new URL("team.html?k=" + st.kamer, (window.SPEL_CONFIG || {}).teamUrl || location.href).toString();
+    const qr = qrcode(0, "M"); qr.addData(url); qr.make();
+    $("qr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+    $("qr").title = url;
+    $("code").textContent = st.kamer;
+    $("seconden").textContent = PC.faseSeconden;
+    $("max-punten").textContent = Math.max(...FASEN.map((f) => f.punten));
+    $("aantal-fotos").textContent = ECHT + (ECHT === 1 ? " foto" : " foto's") + (PROEF ? ", na een proefronde" : "");
+    $("lobby-teams").innerHTML = st.teams.map((t, i) => pil(t, i >= lobbyGetoond ? "ploft" : "").replace('<span class="pil', `<span title="Klik om dit team te verwijderen" data-id="${t.id}" class="pil weghaalbaar`)).join("");
+    lobbyGetoond = st.teams.length;
+    $("start").disabled = !st.teams.length;
+    const max = S.TEAMKLEUREN.length;
+    $("start-hint").textContent = !st.teams.length ? "Wachten op de teams…"
+      : st.teams.length + (st.teams.length === 1 ? " team doet mee" : " teams doen mee") + (st.teams.length >= max ? " (vol)" : " · nog plek voor " + (max - st.teams.length));
+  }
+
+  function finale() {
+    st.fase = "einde";
+    if (window.KQ) KQ.uitslag(Object.fromEntries(st.teams.map((t) => [t.id, t.totaal])));
+    bewaar();
+    scherm("einde");
+    const rang = [...st.teams].sort((a, b) => b.totaal - a.totaal);
+    const n = rang.length;
+    const plaatsVan = (t) => 1 + st.teams.filter((x) => x.totaal > t.totaal).length;
+    $("stand").innerHTML = rang.map((t, i) =>
+      `<div class="rij ${plaatsVan(t) === 1 ? "eerste" : ""}" style="animation-delay:${(n - 1 - i) * 650 + 300}ms"><span class="plaats">${plaatsVan(t)}</span><span class="stip" style="background:${t.kleur};color:${t.kleur}"></span><span class="naam">${S.esc(t.naam)}</span><b>${S.getal(t.totaal)}</b></div>`
+    ).join("");
+    const klaarOp = (n - 1) * 650 + 700;
+    setTimeout(() => {
+      onthuld = true; zend();
+      confetti({ particleCount: 200, spread: 100, origin: { y: 0.6 }, colors: ["#ffd23f", "#ffffff", "#ffffff"] });
+      setTimeout(() => confetti({ particleCount: 120, angle: 60, spread: 70, origin: { x: 0, y: 0.8 } }), 300);
+      setTimeout(() => confetti({ particleCount: 120, angle: 120, spread: 70, origin: { x: 1, y: 0.8 } }), 300);
+    }, klaarOp);
+    onthuld = false;
+    zend();
+  }
+
+  // ---------- Bediening ----------
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    const k = e.key.toLowerCase();
+    document.body.classList.add("hulp-aan");
+    clearTimeout(hulpKlok); hulpKlok = setTimeout(() => document.body.classList.remove("hulp-aan"), 4000);
+    if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); if (st.fase === "einde" && window.KQ && KQ.actief) KQ.verder(); else volgende(); }
+    else if (k === "j") goed();
+    else if (k === "n") fout();
+    else if (k === "p") pauze();
+    else if (e.key === "Backspace") { e.preventDefault(); terug(); }
+  });
+  let hulpKlok = null;
+  $("lobby-teams").onclick = (e) => {
+    const el = e.target.closest("[data-id]");
+    if (!el || st.fase !== "lobby") return;
+    const t = team(el.dataset.id);
+    if (!t || !confirm(`Team "${t.naam}" verwijderen?`)) return;
+    st.teams = st.teams.filter((x) => x.id !== t.id);
+    (st.weg ||= []).push(t.id);
+    lobbyGetoond = Math.min(lobbyGetoond, st.teams.length);
+    bewaar(); tekenLobby(); zend();
+  };
+  $("start").onclick = volgende;
+  $("knop-goed").onclick = goed;
+  $("knop-fout").onclick = fout;
+  $("nieuw").onclick = () => {
+    $("nieuw").blur(); // anders klikt de spatiebalk hem daarna opnieuw aan
+    if (confirm("Nieuw spel beginnen? De teams en scores worden gewist en er komt een nieuwe code.")) { localStorage.removeItem(OPSLAG); location.reload(); }
+  };
+
+  // ---------- Opstarten (ook na herladen midden in het spel) ----------
+  (async function start() {
+    const m = sessionStorage.getItem("pixel-melding");
+    if (m) { sessionStorage.removeItem("pixel-melding"); setTimeout(() => toonMelding(m), 300); }
+    if (st.fase === "lobby") { scherm("lobby"); tekenLobby(); return; }
+    if (st.fase === "einde") { finale(); return; }
+    scherm("spel");
+    toonKop();
+    await laadFoto(st.foto);
+    if (st.fase === "uitslag") {
+      const r = st.resultaat[st.foto];
+      const w = r && r.team ? team(r.team) : null;
+      cur = 200; vol = 1; vuil = true;
+      $("balk").style.display = "none";
+      toonUitslag(w, r ? r.punten : 0);
+      onthuld = true;
+      tekenChips(w && w.id);
+    } else {
+      cur = FASEN[st.stap].breedte; vuil = true;
+      if (st.fase === "buzz") { toonBuzz(); }
+      else if (st.pauze) { $("pauzevlak").classList.add("aan"); }
+      tekenChips();
+    }
+    zend();
+  })();
+});
+</script>
+</body>
+</html>

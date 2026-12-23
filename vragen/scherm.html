@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>De Vragenronde · groot scherm</title>
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body class="grootscherm">
+<div id="modus"></div>
+<div id="melding" role="status"></div>
+<div id="pauzevlak">Pauze</div>
+
+<section class="scherm" id="lobby">
+  <div class="lobby-tekst">
+    <h1 id="l-titel"></h1>
+    <p class="ondertitel" id="l-sub"></p>
+    <ul class="regels" id="l-regels"></ul>
+  </div>
+  <div class="qrkaart" id="l-qr"><div id="qr"></div><div class="qr-adres" id="l-adres"></div><div id="code"></div></div>
+  <div class="chips" id="l-teams"></div>
+</section>
+
+<section class="scherm" id="vraag">
+  <div class="balkkop"><span class="nr" id="v-nr"></span><span class="soort" id="v-soort"></span><span id="tijd"></span></div>
+  <div class="klok" id="klok"><i id="klok-vul"></i></div>
+  <div class="vraagvlak" id="v-vlak">
+    <div class="vraagkant"><div class="vraagtekst" id="v-tekst"></div><ol class="opties" id="v-opties" hidden></ol><div class="geluid" id="v-geluid" hidden><span class="golf"><i></i><i></i><i></i><i></i></span><span>Luister goed</span></div></div>
+    <div class="beeld" id="v-beeld" hidden></div>
+  </div>
+  <div class="chips" id="v-teams"></div>
+</section>
+
+<section class="scherm" id="antwoorden">
+  <div class="balkkop"><span class="nr" id="a-nr"></span><span class="soort" id="a-status"></span></div>
+  <div class="vraagtekst klein" id="a-tekst"></div>
+  <div class="goedantwoord" id="a-goed"><span class="wat">Het antwoord</span><b id="a-goed-tekst"></b><span class="uitleg" id="a-uitleg"></span></div>
+  <div class="antwoordvlak" id="a-vlak">
+    <div class="beeld klein" id="a-beeld" hidden></div>
+    <div class="kaarten" id="a-kaarten"></div>
+  </div>
+</section>
+
+<section class="scherm" id="einde">
+  <h1>Eindstand</h1>
+  <p class="ondertitel" id="e-sub"></p>
+  <div id="stand"></div>
+</section>
+
+<div id="hulp"></div>
+<button class="knop omlijnd" id="nieuw">Nieuw spel</button>
+<audio id="speler" preload="auto"></audio>
+
+<script src="config.js"></script>
+<script src="vragen.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="lib/qrcode.min.js"></script>
+<script src="lib/confetti.min.js"></script>
+<script src="ingebed.js"></script>
+<script src="eigen.js"></script>
+<script src="gedeeld.js"></script>
+<script>
+Eigen.start(function () {
+  const S = window.Spel;
+  const ALLE = window.VRAGEN || {};
+  const SETNAAM = new URLSearchParams(location.search).get("set") || Object.keys(ALLE)[0];
+  const SET = ALLE[SETNAAM];
+  const $ = (id) => document.getElementById(id);
+  if (!SET || !SET.vragen || !SET.vragen.length) {
+    document.body.innerHTML = `<p style="padding:40px;font-size:1.4rem">Geen vragen gevonden voor "${S.esc(SETNAAM || "")}". Kies een van: ${Object.keys(ALLE).map(S.esc).join(", ")} (bijvoorbeeld scherm.html?set=muziek).</p>`;
+    return;
+  }
+  document.body.dataset.set = SETNAAM;
+  const VR = SET.vragen;
+  const N = VR.length;
+  // Voorbeeldvragen tellen niet mee: niet voor de punten en niet in de nummering.
+  const NT = VR.filter((v) => !v.voorbeeld).length;
+  const nummer = (i) => VR[i].voorbeeld ? "Voorbeeld · telt niet mee" : `Vraag ${VR.slice(0, i).filter((v) => !v.voorbeeld).length + 1} van ${NT}`;
+  const SEC = SET.seconden || 45;
+  const MS = SEC * 1000;
+  // Een vraag mag eigen seconden hebben (de stoelendans heeft meer tijd nodig).
+  const msVan = (i) => (VR[i] && VR[i].seconden ? VR[i].seconden * 1000 : MS);
+  const KQ = window.KQ && window.KQ.actief ? window.KQ : null;
+  const OPSLAG = "vragen-scherm-" + SETNAAM + (KQ ? "-kq" : "");
+  const VINGERAFDRUK = VR.map((v) => v.soort + v.vraag + v.beeld).join("|");
+  const SOORTNAAM = { open: "Typ het antwoord", schatting: "Schatting", kies: "Kies het nummer", meerkeuze: "Kies het goede antwoord", plekken: "Wie zit waar?" };
+  // Stoelendans: het antwoord van een team is per plek een naam, gescheiden door |.
+  const plekLijst = (w) => String(w || "").split("|");
+  const plekGoed = (i, id) => { const v = VR[i], w = (st.antwoorden[i] || {})[id]; if (v.soort !== "plekken" || !w || onbekend(v)) return null; const l = plekLijst(w); return v.antwoord.filter((n, p) => schoon(n) === schoon(l[p])).length; };
+  const TELBEELDEN = Object.fromEntries(VR.filter((v) => v.telbeeld).map((v) => [v.beeld, Eigen.bron(v.telbeeld)]));
+  const confettiDoek = Object.assign(document.body.appendChild(document.createElement("canvas")), { className: "confetti" });
+  const confetti = window.confetti ? window.confetti.create(confettiDoek, { resize: true }) : Object.assign(() => {}, { reset() {} });
+
+  // ---------- Toestand ----------
+  // fase: lobby → vraag → dicht (antwoorden) → nakijk (antwoord + voorstel, alleen jij keurt)
+  //       → uitslag (stempels, de zaal ziet het) → vraag ... → einde
+  if (new URLSearchParams(location.search).has("nieuw")) localStorage.removeItem(OPSLAG);
+  let st = laad();
+  if (st && (st.vingerafdruk !== VINGERAFDRUK || (KQ && st.kamer !== KQ.kamer))) st = null;
+  if (!st) {
+    st = { vingerafdruk: VINGERAFDRUK, kamer: KQ ? KQ.kamer : S.willekeurigeCode(), fase: "lobby", v: 0, tot: 0, restMs: 0, pauze: false,
+           teams: [], antwoorden: {}, oordeel: {} };
+    if (KQ) st.teams = KQ.teams.slice(0, S.TEAMKLEUREN.length).map((t, i) => ({ id: t.id, naam: String(t.naam).slice(0, 16), kleur: t.kleur || S.TEAMKLEUREN[i] }));
+    bewaar();
+  }
+  function laad() { try { return JSON.parse(localStorage.getItem(OPSLAG)); } catch { return null; } }
+  function bewaar() { localStorage.setItem(OPSLAG, JSON.stringify(st)); }
+  const team = (id) => st.teams.find((t) => t.id === id);
+  // Alleen vragen die al publiek zijn nagekeken tellen mee.
+  const telt = (i) => !VR[i].voorbeeld && (i < st.v || st.fase === "uitslag" || st.fase === "einde");
+  const totaal = (t) => Object.entries(st.oordeel).reduce((s, [i, o]) => s + (telt(Number(i)) && o[t.id] ? 1 : 0), 0);
+
+  // ---------- Nakijken ----------
+  function schoon(s) {
+    return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function afstand(a, b) {
+    const d = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      let vorig = d[0]; d[0] = i;
+      for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, vorig + (a[i - 1] === b[j - 1] ? 0 : 1)); vorig = t; }
+    }
+    return d[b.length];
+  }
+  function getal(s) {
+    const t = String(s ?? "").replace(/[\s.]/g, "").replace(",", ".").replace(/[^0-9.-]/g, "");
+    const x = parseFloat(t);
+    return Number.isFinite(x) ? x : null;
+  }
+  const bevatWoord = (a, g) => (" " + a + " ").includes(" " + g + " ");
+  const onbekend = (v) => v.antwoord === "" || v.antwoord == null;
+  // Het voorstel van het spel. Jij zet om voordat de zaal het ziet.
+  function voorstel(i) {
+    const v = VR[i], ant = st.antwoorden[i] || {}, uit = {};
+    if (onbekend(v)) return uit;
+    if (v.soort === "schatting") {
+      const ns = st.teams.map((t) => ({ id: t.id, x: getal(ant[t.id]) })).filter((x) => x.x !== null);
+      const best = Math.min(...ns.map((x) => Math.abs(x.x - v.antwoord)));
+      ns.forEach((x) => { if (Math.abs(x.x - v.antwoord) === best) uit[x.id] = true; });
+    } else if (v.soort === "plekken") {
+      st.teams.forEach((t) => { if (plekGoed(i, t.id) === v.antwoord.length) uit[t.id] = true; });
+    } else if (v.soort === "kies") {
+      st.teams.forEach((t) => { if (Number(ant[t.id]) === Number(v.antwoord)) uit[t.id] = true; });
+    } else if (v.soort === "meerkeuze") {
+      st.teams.forEach((t) => { if (ant[t.id] != null && schoon(ant[t.id]) === schoon(v.antwoord)) uit[t.id] = true; });
+    } else {
+      const hoofd = schoon(v.antwoord);
+      const extra = (v.goed || []).map(schoon).filter((g) => g.length >= 5);
+      st.teams.forEach((t) => {
+        const a = schoon(ant[t.id]);
+        if (!a) return;
+        const grens = Math.max(1, Math.floor(hoofd.length / 6));
+        if (a === hoofd || afstand(a, hoofd) <= grens || bevatWoord(a, hoofd) || extra.some((g) => g === a || bevatWoord(a, g) || afstand(a, g) <= Math.max(1, Math.floor(g.length / 6)))) uit[t.id] = true;
+      });
+    }
+    return uit;
+  }
+  const naast = (i, id) => {
+    const v = VR[i], x = getal((st.antwoorden[i] || {})[id]);
+    return v.soort === "schatting" && x !== null && !onbekend(v) ? Math.abs(x - v.antwoord) : null;
+  };
+
+  // ---------- Verbinding ----------
+  const verb = S.verbind(st.kamer, opBericht);
+  $("modus").textContent = verb.modus === "live" ? "" : "Testmodus: werkt alleen met tabbladen in deze browser";
+  function opBericht(m) {
+    if (!m || !m.type) return;
+    if (m.type === "meld") {
+      // In De Kerstquiz staan de teams al vast: een losse scan maakt geen extra team.
+      if (!KQ && !team(m.id) && st.teams.length < S.TEAMKLEUREN.length && st.fase === "lobby") {
+        const vrij = S.TEAMKLEUREN.find((k) => !st.teams.some((x) => x.kleur === k));
+        st.teams.push({ id: m.id, naam: String(m.naam || "Team").slice(0, 16), kleur: vrij });
+        bewaar(); teken();
+      }
+      zend();
+    }
+    if (m.type === "antwoord" && st.fase === "vraag" && m.v === st.v && team(m.id) && !st.pauze) {
+      const w = String(m.waarde ?? "").trim().slice(0, VR[st.v].soort === "plekken" ? 400 : 60);
+      ((st.antwoorden[st.v] ||= {}))[m.id] = w;
+      bewaar(); tekenChips(); zend();
+      if (st.teams.every((t) => (st.antwoorden[st.v] || {})[t.id])) st.tot = Math.min(st.tot, Date.now() + 2500);
+    }
+    if (m.type === "beeld" && TELBEELDEN[m.pad]) verb.stuur({ type: "beelddata", pad: m.pad, data: TELBEELDEN[m.pad] });
+    if (m.type === "vraag") zend();
+  }
+  function zend() {
+    const v = VR[st.v];
+    const open = ["vraag", "dicht", "nakijk", "uitslag"].includes(st.fase);
+    const telBeeld = v.beeld && TELBEELDEN[v.beeld] ? v.beeld : "";
+    verb.stuur({
+      type: "staat", set: SETNAAM, naam: SET.naam, fase: st.fase, v: st.v, aantal: NT, nummer: nummer(st.v),
+      vraag: open ? { soort: v.soort, tekst: v.vraag, keuzes: v.keuzes || 0, opties: v.opties || [], plekken: v.plekken || 0, namen: v.namen || [], voorbeeld: !!v.voorbeeld, eenheid: v.eenheid || "", beeld: telBeeld } : null,
+      tot: st.tot, pauze: st.pauze, restMs: st.restMs, nu: Date.now(),
+      binnen: Object.keys(st.antwoorden[st.v] || {}),
+      uitslag: st.fase === "uitslag" ? {
+        antwoord: toonAntwoord(v), goed: st.oordeel[st.v] || {}, wat: st.antwoorden[st.v] || {},
+        naast: Object.fromEntries(st.teams.map((t) => [t.id, naast(st.v, t.id)])),
+        plekgoed: Object.fromEntries(st.teams.map((t) => [t.id, plekGoed(st.v, t.id)])),
+      } : null,
+      teams: st.teams.map((t) => ({ id: t.id, naam: t.naam, kleur: t.kleur, totaal: totaal(t) })),
+    });
+  }
+  setInterval(zend, 2000);
+  function toonAntwoord(v) {
+    if (onbekend(v)) return "";
+    return v.soort === "schatting" ? S.getal(v.antwoord) + (v.eenheid ? " " + v.eenheid : "") : v.soort === "kies" ? "Plek " + v.antwoord : v.soort === "plekken" ? v.antwoord.map((n, p) => `${p + 1} ${n || "leeg"}`).join(" · ") : String(v.antwoord);
+  }
+
+  // ---------- Verloop ----------
+  function volgende() {
+    if (st.fase === "lobby") { if (!st.teams.length) return meld("Eerst moet er een team meedoen"); onthoud(); return startVraag(0); }
+    if (st.fase === "vraag") { onthoud(); return dicht(); }
+    if (st.fase === "dicht") { onthoud(); st.oordeel[st.v] = voorstel(st.v); st.fase = "nakijk"; bewaar(); teken(); return zend(); }
+    if (st.fase === "nakijk") { onthoud(); st.fase = "uitslag"; bewaar(); teken(); zend(); return feest(); }
+    if (st.fase === "uitslag") { onthoud(); return st.v + 1 < N ? startVraag(st.v + 1) : einde(); }
+    if (st.fase === "einde" && KQ) KQ.verder();
+  }
+  function startVraag(i) {
+    confetti.reset();
+    st.v = i; st.fase = "vraag"; st.pauze = false; st.tot = Date.now() + msVan(i); bewaar(); teken(); zend(); speel();
+  }
+  function dicht() { st.fase = "dicht"; st.pauze = false; bewaar(); stopGeluid(); teken(); zend(); }
+  function einde() { st.fase = "einde"; bewaar(); teken(); zend(); }
+  function feest() {
+    const n = Object.values(st.oordeel[st.v] || {}).filter(Boolean).length;
+    if (n) confetti({ particleCount: 60 + n * 30, spread: 80, origin: { y: 0.75 }, colors: ["#f2c26b", "#fbf5e8", "#3ddc84"] });
+  }
+  setInterval(() => {
+    if (st.fase !== "vraag") return;
+    const rest = st.pauze ? st.restMs : Math.max(0, st.tot - Date.now());
+    const sec = Math.ceil(rest / 1000);
+    $("tijd").textContent = sec;
+    $("tijd").classList.toggle("krap", sec <= 10);
+    $("klok").classList.toggle("krap", sec <= 10);
+    $("klok-vul").style.transform = `scaleX(${rest / msVan(st.v)})`;
+    if (!st.pauze && rest <= 0) dicht();
+  }, 100);
+
+  // ---------- Geluid ----------
+  const speler = $("speler");
+  function speel() {
+    const v = VR[st.v];
+    if (!v.geluid) return;
+    speler.src = Eigen.bron(v.geluid); speler.currentTime = 0;
+    speler.play().catch(() => {});
+  }
+  function stopGeluid() { speler.pause(); }
+  speler.addEventListener("play", () => $("v-geluid").classList.add("speelt"));
+  speler.addEventListener("pause", () => $("v-geluid").classList.remove("speelt"));
+  speler.addEventListener("ended", () => $("v-geluid").classList.remove("speelt"));
+  // Ontbrekend bestand: de zaal ziet gewoon "Luister goed", alleen een korte melding voor jou.
+  speler.addEventListener("error", () => { if (st.fase === "vraag") meld("Geluidsbestand niet gevonden (zie vragen.js)"); });
+
+  // ---------- Terugzetten ----------
+  const TERUG = "vragen-terug-" + SETNAAM + st.kamer;
+  function stapel() { try { return JSON.parse(sessionStorage.getItem(TERUG)) || []; } catch { return []; } }
+  function onthoud() {
+    const k = JSON.parse(JSON.stringify(st));
+    if (k.fase === "vraag" && !k.pauze) k.restMs = Math.max(0, k.tot - Date.now());
+    const l = stapel(); l.push(k); sessionStorage.setItem(TERUG, JSON.stringify(l.slice(-20)));
+  }
+  function terug() {
+    const l = stapel(); const k = l.pop();
+    if (!k) return meld("Er is niets om terug te zetten");
+    sessionStorage.setItem(TERUG, JSON.stringify(l));
+    if (k.fase === "vraag") k.tot = Date.now() + Math.max(k.restMs || 0, 10000);
+    stopGeluid(); confetti.reset(); st = k; bewaar(); vorige = ""; teken(); zend(); meld("Teruggezet");
+  }
+  function pauze() {
+    if (st.fase !== "vraag") return;
+    if (!st.pauze) { st.restMs = Math.max(0, st.tot - Date.now()); st.pauze = true; stopGeluid(); }
+    else { st.tot = Date.now() + st.restMs; st.pauze = false; }
+    $("pauzevlak").classList.toggle("aan", st.pauze);
+    bewaar(); zend();
+  }
+  // Oordeel omzetten: tijdens het nakijken alleen voor jou, na de stempels ook voor de zaal.
+  function wissel(id) {
+    if (st.fase !== "nakijk" && st.fase !== "uitslag") return;
+    const o = (st.oordeel[st.v] ||= {});
+    o[id] = !o[id];
+    bewaar(); tekenAntwoorden(false); zend();
+  }
+
+  // ---------- Bediening ----------
+  // Volgende: spatie, pijl rechts, Page Down (presenter-clicker). Terug: Backspace, pijl links, Page Up.
+  // Een ingedrukt gehouden toets telt niet, en na elke stap is er even rust.
+  let rustTot = 0, stopGevraagd = 0;
+  const VOLGENDE = [" ", "ArrowRight", "PageDown"], TERUGTOETS = ["Backspace", "ArrowLeft", "PageUp"];
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || document.querySelector(".bevestig")) return;
+    const k = e.key.toLowerCase();
+    if (k === "h") { document.body.classList.add("hulp-aan"); return; }
+    if (VOLGENDE.includes(e.key) || TERUGTOETS.includes(e.key)) e.preventDefault();
+    if (e.repeat) return;
+    if (VOLGENDE.includes(e.key)) {
+      if (Date.now() < rustTot) return;
+      rustTot = Date.now() + 400;
+      // Tijd stoppen terwijl er nog teams moeten antwoorden: eerst bevestigen met nog een keer.
+      if (st.fase === "vraag" && !st.teams.every((t) => (st.antwoorden[st.v] || {})[t.id]) && Date.now() - stopGevraagd > 1500) {
+        stopGevraagd = Date.now();
+        return meld("Nog niet iedereen is binnen. Nog een keer om de tijd te stoppen");
+      }
+      stopGevraagd = 0;
+      volgende();
+    } else if (TERUGTOETS.includes(e.key)) terug();
+    else if (k === "p") pauze();
+    else if (k === "m" && VR[st.v] && VR[st.v].geluid) { if (speler.paused) { if (speler.ended) speler.currentTime = 0; speler.play().catch(() => {}); } else speler.pause(); }
+    else if (/^[1-6]$/.test(e.key) && st.teams[Number(e.key) - 1]) wissel(st.teams[Number(e.key) - 1].id);
+  });
+  document.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "h") document.body.classList.remove("hulp-aan"); });
+  $("a-kaarten").addEventListener("click", (e) => { const k = e.target.closest("[data-id]"); if (k) wissel(k.dataset.id); });
+  $("nieuw").onclick = async () => {
+    $("nieuw").blur();
+    if (await S.bevestig("Deze vragenronde opnieuw beginnen? Teams en punten worden gewist en er komt een nieuwe code.", "Opnieuw beginnen")) { localStorage.removeItem(OPSLAG); location.reload(); }
+  };
+
+  // ---------- Tekenen ----------
+  let vorige = "";
+  function teken() {
+    document.body.dataset.fase = st.fase;
+    const sc = { lobby: "lobby", vraag: "vraag", dicht: "antwoorden", nakijk: "antwoorden", uitslag: "antwoorden", einde: "einde" }[st.fase];
+    ["lobby", "vraag", "antwoorden", "einde"].forEach((s) => $(s).classList.toggle("aan", s === sc));
+    const sleutel = st.fase + st.v;
+    const nieuw = sleutel !== vorige; vorige = sleutel;
+    $("pauzevlak").classList.toggle("aan", st.fase === "vraag" && st.pauze);
+    if (st.fase === "lobby") tekenLobby();
+    if (st.fase === "vraag" && nieuw) tekenVraag();
+    if (st.fase === "vraag") tekenChips();
+    if (["dicht", "nakijk", "uitslag"].includes(st.fase)) tekenAntwoorden(nieuw);
+    if (st.fase === "einde" && nieuw) tekenEinde();
+    const geluid = VR[st.v] && VR[st.v].geluid ? " · M geluid" : "";
+    $("hulp").textContent = {
+      lobby: "Spatie: eerste vraag",
+      vraag: "Spatie (2x als nog niet iedereen binnen is): tijd stoppen · P pauze" + geluid + " · Backspace terug",
+      dicht: "Spatie: het antwoord en jouw nakijkronde · Backspace terug",
+      nakijk: "Alleen jij keurt nu: toets 1-" + st.teams.length + " of klik een kaart · Spatie: laat de zaal het zien",
+      uitslag: "Toets 1-" + st.teams.length + " zet nog om · Spatie: volgende vraag · Backspace terug",
+      einde: KQ ? "Spatie: naar de tussenstand van De Kerstquiz" : "Backspace terug",
+    }[st.fase] + " · H ingedrukt: deze hulp";
+  }
+  function soorten() { return new Set(VR.map((v) => v.soort)); }
+  function tekenLobby() {
+    $("l-titel").textContent = SET.naam;
+    $("l-sub").textContent = `${NT} vragen${N > NT ? ` (plus ${N - NT === 1 ? "een voorbeeld" : (N - NT) + " voorbeelden"})` : ""} · ${SEC} seconden per vraag · 1 punt per goed antwoord`;
+    const s = soorten(), regels = [];
+    if (s.has("open")) regels.push("Typ jullie antwoord op de teamtelefoon. Een kleine spelfout mag.");
+    if (s.has("schatting")) regels.push("Bij een schatting krijgt het team dat er het dichtst bij zit het punt.");
+    if (s.has("kies")) regels.push("Bij een plattegrond tik je het goede nummer aan.");
+    if (s.has("meerkeuze")) regels.push("Bij meerkeuze tik je het goede antwoord aan.");
+    if (VR.some((v) => v.geluid)) regels.push("Bij sommige vragen hoor je eerst een stukje muziek.");
+    regels.push("Aanpassen mag zolang de tijd loopt.");
+    $("l-regels").innerHTML = regels.map((r) => `<li>${S.esc(r)}</li>`).join("");
+    // In De Kerstquiz zijn de teams er al: geen QR-code.
+    $("l-qr").hidden = !!KQ;
+    if (!KQ) {
+      const url = new URL("team.html?k=" + st.kamer, S.LOKAAL ? location.href : (window.SPEL_CONFIG || {}).teamUrl || location.href).toString();
+      const qr = qrcode(0, "M"); qr.addData(url); qr.make();
+      $("qr").innerHTML = qr.createSvgTag({ cellSize: 8, margin: 0, scalable: true });
+      $("l-adres").textContent = url.replace(/^https?:\/\//, "").replace(/team\.html\?k=.*/, "");
+      $("code").textContent = st.kamer;
+    }
+    $("l-teams").innerHTML = st.teams.map((t) => `<span class="chip binnen" style="--k:${t.kleur}"><span class="stip" style="background:${t.kleur}"></span>${S.esc(t.naam)}</span>`).join("")
+      + (st.teams.length ? `<span class="chip-tekst">${KQ ? "staan klaar" : ""}</span>` : '<span class="chip-tekst">Wachten op teams…</span>');
+  }
+  function tekenVraag() {
+    const v = VR[st.v];
+    $("v-nr").textContent = nummer(st.v);
+    $("v-soort").textContent = SOORTNAAM[v.soort] || "";
+    $("v-tekst").textContent = v.vraag;
+    // Een kort vraagje bij een plaatje: het plaatje is de ster, de vraag het onderschrift.
+    const groot = !!v.beeld && v.vraag.length <= 45;
+    $("v-vlak").className = "vraagvlak" + (v.beeld ? (groot ? " beeld-groot" : " met-beeld") : "") + (v.vraag.length > 220 ? " lang zeerlang" : v.vraag.length > 110 ? " lang" : "");
+    $("v-beeld").hidden = !v.beeld;
+    $("v-beeld").innerHTML = v.beeld ? `<img src="${S.esc(Eigen.bron(v.beeld))}" alt="">` : "";
+    $("v-geluid").hidden = !v.geluid;
+    // Meerkeuze: de opties onder de vraag, met A, B, C, D (dezelfde letters als op de telefoon).
+    $("v-opties").hidden = v.soort !== "meerkeuze";
+    $("v-opties").innerHTML = v.soort === "meerkeuze" ? (v.opties || []).map((o, i) => `<li><b>${"ABCDEF"[i]}</b>${S.esc(o)}</li>`).join("") : "";
+  }
+  function tekenChips() {
+    const binnen = st.antwoorden[st.v] || {};
+    $("v-teams").innerHTML = st.teams.map((t) => `<span class="chip ${binnen[t.id] ? "binnen" : ""}" style="--k:${t.kleur}"><span class="vink">${S.ICOON.goed}</span>${S.esc(t.naam)}</span>`).join("");
+  }
+  function tekenAntwoorden(nieuw) {
+    const v = VR[st.v];
+    const ant = st.antwoorden[st.v] || {};
+    const o = st.oordeel[st.v] || {};
+    const f = st.fase;
+    $("antwoorden").dataset.stap = f;
+    $("a-nr").textContent = nummer(st.v);
+    $("a-status").textContent = { dicht: "De antwoorden", nakijk: "Wordt nagekeken…", uitslag: "" }[f];
+    $("a-tekst").textContent = v.vraag;
+    $("a-goed").classList.toggle("aan", f !== "dicht");
+    $("a-goed").classList.toggle("plek", v.soort === "plekken");
+    $("a-goed-tekst").textContent = toonAntwoord(v) || "Wat vinden jullie?";
+    $("a-uitleg").textContent = v.uitleg || "";
+    // Het plaatje blijft staan; bij een plattegrond komt er bij de uitslag een cirkel om het goede nummer.
+    $("a-vlak").classList.toggle("met-beeld", !!v.beeld);
+    $("a-beeld").hidden = !v.beeld;
+    if (nieuw) $("a-beeld").innerHTML = v.beeld ? `<div class="beeldkader"><img src="${S.esc(Eigen.bron(v.beeld))}" alt="">${v.markering ? `<span class="cirkel" style="left:${v.markering.x}%;top:${v.markering.y}%"></span>` : ""}</div>` : "";
+    $("a-beeld").classList.toggle("toon-cirkel", f !== "dicht");
+    $("a-kaarten").innerHTML = st.teams.map((t, i) => {
+      const w = ant[t.id];
+      let wat = w ? S.esc(w) : "";
+      if (w && v.soort === "schatting" && getal(w) !== null) wat = S.getal(getal(w));
+      if (w && v.soort === "kies") wat = "Plek " + S.esc(w);
+      if (w && v.soort === "plekken") {
+        const l = plekLijst(w), toonGoed = f !== "dicht" && !onbekend(v);
+        wat = `<ol class="plekjes">${l.map((n, p) => `<li class="${toonGoed ? (schoon(n) === schoon(v.antwoord[p]) ? "ok" : "nok") : ""}"><b>${p + 1}</b>${n ? S.esc(n) : "–"}</li>`).join("")}</ol>`;
+        if (toonGoed) wat += `<div class="naast">${plekGoed(st.v, t.id)} van ${v.antwoord.length} plekken goed</div>`;
+      }
+      const n = naast(st.v, t.id);
+      const naastTekst = f !== "dicht" && n !== null ? `<div class="naast">${S.getal(n)} ernaast</div>` : "";
+      const goed = !!o[t.id];
+      const twijfel = onbekend(v) && !goed;
+      const klasse = f === "uitslag" ? (goed ? "goed" : "fout") : f === "nakijk" ? "voorstel " + (goed ? "v-goed" : twijfel ? "v-open" : "v-fout") : "";
+      const stempel = f === "uitslag" ? `<div class="oordeel">${goed ? S.ICOON.goed : S.ICOON.fout}<span>${goed ? "Goed" : "Fout"}</span></div>` : "";
+      const toets = f === "nakijk" || f === "uitslag" ? `<span class="toets">${i + 1}<i>${goed ? S.ICOON.goed : twijfel ? S.ICOON.vraag : S.ICOON.fout}</i></span>` : "";
+      return `<div class="akaart ${klasse}" data-id="${t.id}" style="--k:${t.kleur};animation-delay:${nieuw && f === "dicht" ? i * 140 : 0}ms">
+        <div class="wie"><span class="stip" style="background:${t.kleur}"></span>${S.esc(t.naam)}</div>
+        <div class="wat ${w ? "" : "leeg"}">${w ? wat : "Geen antwoord"}</div>${naastTekst}${stempel}${toets}</div>`;
+    }).join("");
+    if (!(nieuw && f === "dicht")) $("a-kaarten").querySelectorAll(".akaart").forEach((k) => (k.style.animation = f === "uitslag" && nieuw ? "" : "none"));
+  }
+  function tekenEinde() {
+    if (KQ) KQ.uitslag(Object.fromEntries(st.teams.map((t) => [t.id, totaal(t)])));
+    $("e-sub").textContent = SET.naam;
+    const rij = [...st.teams].sort((a, b) => totaal(b) - totaal(a));
+    const plaats = (t) => 1 + st.teams.filter((x) => totaal(x) > totaal(t)).length;
+    $("stand").innerHTML = rij.map((t, i) => `<div class="rij ${plaats(t) === 1 ? "eerste" : ""}" style="--k:${t.kleur};animation-delay:${(rij.length - 1 - i) * 600 + 200}ms"><span class="plaats">${plaats(t)}</span><span class="stip" style="background:${t.kleur}"></span><span class="naam">${S.esc(t.naam)}</span><b>${totaal(t)}<small> van ${NT}</small></b></div>`).join("");
+    setTimeout(() => confetti({ particleCount: 180, spread: 110, origin: { y: 0.6 }, colors: ["#f2c26b", "#fbf5e8", rij[0] ? rij[0].kleur : "#fff"] }), (rij.length - 1) * 600 + 700);
+  }
+
+  let meldKlok;
+  function meld(t) { $("melding").textContent = t; $("melding").classList.add("aan"); clearTimeout(meldKlok); meldKlok = setTimeout(() => $("melding").classList.remove("aan"), 2400); }
+
+  teken(); zend();
+  if (st.fase === "vraag" && !st.pauze) speel();
+});
+</script>
+</body>
+</html>
