@@ -149,7 +149,7 @@ Eigen.start(function () {
       st.teams.forEach((t) => {
         const a = schoon(ant[t.id]);
         if (!a) return;
-        const grens = Math.max(1, Math.floor(hoofd.length / 6));
+        const grens = hoofd.length < 4 ? 0 : Math.max(1, Math.floor(hoofd.length / 6)); // Kort antwoord (Q, 7, EU): moet precies kloppen
         if (a === hoofd || afstand(a, hoofd) <= grens || bevatWoord(a, hoofd) || extra.some((g) => g === a || bevatWoord(a, g) || afstand(a, g) <= Math.max(1, Math.floor(g.length / 6)))) uit[t.id] = true;
       });
     }
