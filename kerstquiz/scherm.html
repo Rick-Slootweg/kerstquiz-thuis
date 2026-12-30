@@ -54,6 +54,13 @@
   </div>
 </section>
 
+<section class="scherm" id="regels">
+  <div class="rtop"><h1 class="lichtkrant"><span class="titel">De regels</span></h1>
+  <ol><li>Telefoons alleen voor de quiz</li><li>De quizmaster heeft altijd gelijk</li><li>Vergeet niet te drinken</li></ol></div>
+  <div class="glazen" id="glazen"></div>
+  <div class="bar"><p>Punten per ronde</p></div>
+</section>
+
 <section class="scherm" id="intro">
   <div class="stappen" id="stappen"></div>
   <h1 class="lichtkrant"><span class="titel" id="intro-naam"></span></h1>
@@ -286,7 +293,7 @@ Inhoud.laad().then(function (QUIZ) {
   // Een tweede venster voor op de laptop: de uitleg, het antwoord en de knoppen (zie regie.js).
   const metUitleg = (r) => ({ id: r.id, naam: r.naam, uitleg: window.Regie.uitleg(r.id, r.wat, QUIZ.inhoud[r.id]) });
   window.Regie.start(() => ({
-    titel: EIGEN ? TITEL : "De Kerstquiz", kamer: st.kamer, alleen: metSpelers(), fase: st.fase, open: !!st.doekOpen, nr: st.r + 1, aantal: SPEELBAAR.length, programma: SPEELBAAR.map((r) => r.naam),
+    titel: EIGEN ? TITEL : "De Kerstquiz", kamer: st.kamer, alleen: metSpelers(), fase: st.fase, open: !!st.doekOpen, metRegels: BIER, regels: !!st.regels, nr: st.r + 1, aantal: SPEELBAAR.length, programma: SPEELBAAR.map((r) => r.naam),
     ronde: ronde() ? metUitleg(ronde()) : null, hierna: laatste() ? null : metUitleg(SPEELBAAR[st.r + 1]), af: st.fase === "einde" && st.onthuld >= groepen().length,
     teams: st.teams.map((t) => ({ id: t.id, naam: t.naam, kleur: t.kleur, totaal: totaal(t) })),
   }));
@@ -327,14 +334,20 @@ Inhoud.laad().then(function (QUIZ) {
   // ---------- Verloop ----------
   const laatste = () => st.r + 1 >= SPEELBAAR.length;
   function volgende() {
-    if (st.fase === "opening") { if (!st.doekOpen) return openDoek(); st.fase = "lobby"; bewaar(); teken(); return zend(); }
-    if (st.fase === "lobby") { if (!st.teams.length) return meld("Eerst moet er iemand meedoen"); naarIntro(0); }
+    if (st.fase === "opening") { if (!st.doekOpen) return openDoek(); st.fase = "lobby"; st.regels = false; bewaar(); teken(); return zend(); }
+    if (st.fase === "lobby") {
+      if (!st.teams.length) return meld("Eerst moet er iemand meedoen");
+      // Biertafel: eerst de regels, dan de eerste ronde. Voor de telefoons blijft dit gewoon de lobby.
+      if (BIER && !st.regels) { st.regels = true; bewaar(); teken(); return; }
+      naarIntro(0);
+    }
     else if (st.fase === "intro") naarRonde();
     else if (st.fase === "tussen") { if (!laatste()) naarIntro(st.r + 1); else naarEinde(); }
     else if (st.fase === "einde") onthul();
   }
   function terug() {
     if (st.fase === "opening" && st.doekOpen) { st.doekOpen = false; bewaar(); tekenOpening(); return hulpTekst(); }
+    if (st.fase === "lobby" && st.regels) { st.regels = false; bewaar(); return teken(); }
     if (st.fase === "lobby") { st.fase = "opening"; st.doekOpen = true; bewaar(); teken(); return zend(); }
     if (st.fase === "intro") { if (st.r === 0) st.fase = "lobby"; else { st.fase = "tussen"; st.r--; } bewaar(); teken(); zend(); }
     else if (st.fase === "tussen") heropen();
@@ -421,6 +434,9 @@ Inhoud.laad().then(function (QUIZ) {
     document.body.dataset.fase = st.fase;
     window.Alleen.zet(document, metSpelers());
     ["opening", "lobby", "intro", "ronde", "tussen", "einde"].forEach((f) => $(f).classList.toggle("aan", st.fase === f));
+    const opRegels = st.fase === "lobby" && !!st.regels;
+    $("regels").classList.toggle("aan", opRegels);
+    if (opRegels) { $("lobby").classList.remove("aan"); tekenRegels(); } else $("glazen").dataset.n = "";
     const nieuweFase = getekend !== st.fase + st.r;
     getekend = st.fase + st.r;
     if (st.fase === "opening") tekenOpening(); else sneeuw.stop();
@@ -492,6 +508,16 @@ Inhoud.laad().then(function (QUIZ) {
     }).join("");
   }
   let qrVoor = null;
+  // Per plaats een glas: hoe meer punten, hoe voller.
+  function tekenRegels() {
+    const P = (st.teams.length > 6 ? KQ.puntenPerPlaatsGroot : KQ.puntenPerPlaats).slice(0, Math.max(3, st.teams.length)), n = String(P.length);
+    if ($("glazen").dataset.n === n) return;
+    $("glazen").dataset.n = n;
+    $("glazen").innerHTML = P.map((p, i) => {
+      const y = 112 - 88 * (p / P[0]);
+      return `<div class="gl" style="--i:${i}"><span>${i + 1}e</span><b>${p}</b><svg viewBox="0 0 80 120" aria-hidden="true"><defs><clipPath id="gk${i}"><path d="M6 8L14 114H66L74 8Z"/></clipPath></defs><path d="M6 8L14 114H66L74 8Z" fill="#fff1d0" opacity=".16"/><g clip-path="url(#gk${i})"><g class="bier"><rect x="0" y="${y}" width="80" height="120" fill="#ffb21f"/><path d="M27 ${y + 12}V120M40 ${y + 12}V120M53 ${y + 12}V120" stroke="#d98412" stroke-width="3"/><path d="M0 ${y - 5}Q8 ${y - 13} 16 ${y - 6}Q24 ${y - 14} 33 ${y - 6}Q42 ${y - 14} 50 ${y - 6}Q58 ${y - 13} 66 ${y - 6}Q74 ${y - 12} 80 ${y - 5}V${y + 6}H0Z" fill="#fffdf6"/></g></g><path d="M6 8L14 114H66L74 8" fill="none" stroke="#fff1d0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
+    }).join("");
+  }
   function tekenLobby() {
     tekenProgramma();
     if (qrVoor !== st.kamer) {
