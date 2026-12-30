@@ -152,3 +152,6 @@ body[data-prijs="knipoog"] #s-stand .groot { color: #ffd67a; }
 #tussen .winnaar { align-self: start; text-align: left; }
 #tussen #balken, #tussen .hint { grid-column: 1 / 3; justify-self: center; }
 #lobby-teams .tfoto { box-sizing: border-box; border: .12em solid var(--k); box-shadow: none; }
+
+/* Geen knoppen op de tv: het quizmasterscherm open je op het maakscherm. */
+body[data-fase] :is(#quizmaster, #aanpassen, #nieuw) { display: none !important; }

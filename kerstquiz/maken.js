@@ -195,7 +195,7 @@ Inhoud.laad().then(async function (q) {
   function balk() {
     if (open) { $("balk").innerHTML = `<button class="knop speel" data-doe="terug">Klaar</button>`; return; }
     const n = q.rondes.filter((r) => r.aan).length, m = alleFouten();
-    $("balk").innerHTML = `<p class="${!n || m.length ? "let" : ""}">${!n ? "Zet minstens één ronde aan." : m.length ? `${esc(m[0].r.naam)} is nog niet af.` : bezig() ? "Er loopt nog een quiz met teams." : `${n} ${n === 1 ? "ronde" : "rondes"} klaar om te spelen.`}</p>${m.length || !n ? "" : bezig() ? `<button class="knop omlijnd klein" data-doe="opnieuw">Nieuwe quiz</button><button class="knop speel" data-doe="speel">Ga verder</button>` : `<button class="knop speel" data-doe="speel">Speel</button>`}${m.length ? `<button class="knop" data-doe="open" data-id="${m[0].r.id}">Afmaken</button>` : ""}`;
+    $("balk").innerHTML = `<p class="${!n || m.length ? "let" : ""}">${!n ? "Zet minstens één ronde aan." : m.length ? `${esc(m[0].r.naam)} is nog niet af.` : bezig() ? "Er loopt nog een quiz met teams." : `${n} ${n === 1 ? "ronde" : "rondes"} klaar om te spelen.`}</p>${q.thema === "bier" && n && !m.length ? `<button class="knop omlijnd klein" data-doe="quizmaster">Quizmasterscherm</button>` : ""}${m.length || !n ? "" : bezig() ? `<button class="knop omlijnd klein" data-doe="opnieuw">Nieuwe quiz</button><button class="knop speel" data-doe="speel">Ga verder</button>` : `<button class="knop speel" data-doe="speel">Speel</button>`}${m.length ? `<button class="knop" data-doe="open" data-id="${m[0].r.id}">Afmaken</button>` : ""}`;
   }
   function teken() { const y = scrollY; if (open) ronde(open); else begin(); balk(); scrollTo(0, y); }
   function ga(id) {
@@ -262,6 +262,8 @@ Inhoud.laad().then(async function (q) {
     }),
     presfoto: (d) => kiesBestand("image/*", false, (l) => fotos(l, async (_, f) => { while (q.presentatoren.length < 2) q.presentatoren.push({ naam: "", foto: "" }); q.presentatoren[d.i].foto = await foto(f, 700); })),
     plek: (d) => kiesPlek(+d.i),
+    // Vooraf openen: op de tv staat geen knop. Het venster vindt het grote scherm vanzelf (regie.js).
+    quizmaster: () => { window.open("quizmaster.html", "quizmaster", "popup,width=1280,height=760"); },
     speel: async () => { if (await bewaar()) location.href = "scherm.html"; },
     opnieuw: async () => { if (await S.bevestig("Een nieuwe quiz beginnen? De teams en punten van de lopende quiz worden gewist.", "Nieuwe quiz") && await bewaar()) location.href = "scherm.html?nieuw=1"; },
     opslaan: () => {
