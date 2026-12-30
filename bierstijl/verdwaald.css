@@ -1,0 +1,23 @@
+/* Beginscherm van Verdwaald in de bieraankleding: een wegwijzer met de namen van de spelers. Geladen door eigen.js van het geospel. */
+html[data-bier="geospel"] :is(#lobby .label, #lobby .lobby-voet) { display: none; }
+html[data-bier="geospel"] .lobby-links { width: 47vw; }
+html[data-bier="geospel"] .lobby-links h1 { font-size: min(9.6vw, 21vh); margin: 0 0 .22em; }
+html[data-bier="geospel"] #lobby-teams { position: relative; display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 1.1vh; width: 34vw; min-height: 0; margin: 0; padding: 2.4vh 0 9vh; }
+/* de paal */
+html[data-bier="geospel"] #lobby-teams::before { content: ""; position: absolute; left: 15.4vw; top: 0; bottom: 0; width: 1.5vw; border-radius: .8vw .8vw 0 0; background: linear-gradient(90deg, #6b3d1c, #a5683a 45%, #6b3d1c); }
+html[data-bier="geospel"] #lobby-teams .pil { position: relative; display: flex; align-items: center; gap: .6em; box-sizing: border-box; width: 26vw; min-height: 0; height: min(8.2vh, 5vw); margin: 0; padding: 0 2.6vw 0 1.3vw; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; background: #fff6df; color: #14213a; font: 900 min(4.2vh, 2.5vw)/1 "Nunito", sans-serif; clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%); white-space: nowrap; }
+html[data-bier="geospel"] #lobby-teams .pil::before { content: ""; position: absolute; inset: .45vh auto .45vh .3vw; width: .55vw; background: var(--k); }
+html[data-bier="geospel"] #lobby-teams .pil::after { margin-left: auto; font-size: .62em; font-weight: 800; color: #b3202a; }
+html[data-bier="geospel"] #lobby-teams .pil .stip { display: none; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(odd) { margin-left: 7vw; rotate: -2deg; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(even) { padding: 0 1.3vw 0 2.6vw; rotate: 1.6deg; clip-path: polygon(9% 0, 100% 0, 100% 100%, 9% 100%, 0 50%); }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(even)::before { inset: .45vh .3vw .45vh auto; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(1)::after { content: "312 km"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(2)::after { content: "geen idee"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(3)::after { content: "bijna"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(4)::after { content: "9.840 km"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(5)::after { content: "omkeren"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(6)::after { content: "2 km"; }
+/* Met vijf of zes borden iets lager, zodat alles onder de titel past. */
+html[data-bier="geospel"] #lobby-teams:has(.pil:nth-child(5)) .pil { height: min(7vh, 4.6vw); font-size: min(3.7vh, 2.3vw); }
+html[data-bier="geospel"] #lobby-teams:has(.pil:nth-child(5)) { gap: .8vh; padding-bottom: 6vh; }

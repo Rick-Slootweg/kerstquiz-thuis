@@ -34,12 +34,30 @@
       else if (/17 december 2026/.test(n.data)) { const d = new Date().toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long", year: "numeric" }); n.data = d[0].toUpperCase() + d.slice(1); }
     }
   }
+  // Een quiz met een andere aankleding: ook in de vaste teksten van de ronde geen kerst.
+  function zonderKerst() {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) {
+      const n = w.currentNode;
+      if (/^(SCRIPT|STYLE)$/.test(n.parentNode.tagName)) continue;
+      n.data = n.data.replace("Verdwaald met ", "Verdwaald").replace(/^Kerst$/, "").replace("Kerstquiz-editie", "Quiz-editie").replace(/^kerstquiz$/, "quiz");
+    }
+  }
   function pasToe(m) {
     for (const k of LIJSTEN) if (m.lijsten && m.lijsten[k]) window[k] = korter(m.lijsten[k]);
     for (const k of INSTELLINGEN) if (m.instellingen && m.instellingen[k]) for (const v of MAG) if (m.instellingen[k][v]) (window[k] ||= {})[v] = m.instellingen[k][v];
     const set = new URLSearchParams(location.search).get("set");
     if (m.naam && window.VRAGEN && window.VRAGEN[set]) window.VRAGEN[set].naam = String(m.naam);
     if (m.titel) titels(String(m.titel));
+    if (m.thema && m.thema !== "kerst") zonderKerst();
+    // Biertafel: eigen kleuren en tekeningen per ronde (map bierstijl).
+    if (m.thema === "bier" && document.querySelector(".grootscherm")) {
+      document.documentElement.dataset.bier = set || location.pathname.split("/").slice(-2)[0];
+      document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "../bierstijl/rondes.css" }));
+      document.head.appendChild(Object.assign(document.createElement("script"), { src: "../bierstijl/rondes.js" }));
+    }
+    // De presentator legt het spel zelf uit: geen spelregels op het beginscherm.
+    if (m.kaal) document.head.appendChild(document.createElement("style")).textContent = "#l-regels,#lobby .uitleg,#lobby .inleiding,#lobby .meedoen,#lobby>div>p{display:none!important}";
   }
   window.Eigen = {
     aan,

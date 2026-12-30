@@ -1,0 +1,177 @@
+/* De bieraankleding binnen de rondes. Alleen geladen door eigen.js als de quiz thema "bier" heeft;
+   html[data-bier] zegt welke ronde het is. De tekeningen staan in rondes.js. */
+@import url("https://fonts.googleapis.com/css2?family=Bowlby+One&family=Anton&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap");
+.bierbeeld { pointer-events: none; }
+#l-teams .chip:not(:only-child) ~ .chip-tekst { display: none; }
+.bierbeeld svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- Algemene kennis: een muur van kleurtegels ---------- */
+html[data-bier="kennis"] body { --nacht: #232a6b; --nacht-diep: #232a6b; --goud: #ffb627; --hulst: #ff6b4a; --ivoor: #fff3e0; --inkt: #1b2056; --zacht: #b9bfec; --letter: "Bricolage Grotesque", sans-serif; --titel: var(--letter); --decor: none; background: #232a6b; }
+html[data-bier="kennis"] #lobby { padding: 0 0 0 4.5vw; grid-template-columns: 1fr 50vw; grid-template-rows: 1fr auto; gap: 0 3vw; }
+html[data-bier="kennis"] #lobby h1 { background: none; color: #ffb627; animation: none; font-size: clamp(3.4rem, 7.4vw, 9rem); letter-spacing: -.045em; line-height: .95; padding: 0; }
+html[data-bier="kennis"] #l-teams { grid-column: 1; padding-bottom: 6vh; }
+html[data-bier="kennis"] .bierbeeld { grid-column: 2; grid-row: 1 / 3; height: 100vh; }
+html[data-bier="kennis"] .tegel { animation: tegel 600ms cubic-bezier(.2, 0, 0, 1) both; animation-delay: calc(var(--i) * 45ms); transform-box: fill-box; transform-origin: center; }
+@keyframes tegel { from { opacity: 0; transform: scale(.6); } }
+html[data-bier="kennis"] :is(#vraag, #antwoorden) { padding-right: 11vw; }
+html[data-bier="kennis"] :is(#vraag, #antwoorden)::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 7vw;
+  background: linear-gradient(#ff6b4a 0 25%, #ffb627 0 50%, #ffc9bd 0 75%, #17a18b 0); }
+html[data-bier="kennis"] .klok i { background: #ffb627; }
+html[data-bier="kennis"] .klok.krap i { background: #ff6b4a; }
+html[data-bier="kennis"] .opties li { background: #323a86; box-shadow: none; border-radius: 10px; }
+html[data-bier="kennis"] .opties li:nth-child(1) b { background: #ff6b4a; } html[data-bier="kennis"] .opties li:nth-child(2) b { background: #ffb627; }
+html[data-bier="kennis"] .opties li:nth-child(3) b { background: #ffc9bd; } html[data-bier="kennis"] .opties li:nth-child(4) b { background: #22c3a8; }
+html[data-bier="kennis"] .goedantwoord { background: #ffb627; border: 0; border-radius: 12px; }
+html[data-bier="kennis"] .goedantwoord :is(.wat, b, .uitleg) { color: #1b2056; }
+html[data-bier="kennis"] .akaart { background: #fff3e0; border-width: 0 0 0 .7vw; box-shadow: none; }
+html[data-bier="kennis"] .chip { background: #323a86; }
+
+/* ---------- De 1% quiz: honderd mensen, en er blijft er één over ---------- */
+html[data-bier="raadsels"] body { --nacht: #0b0b0b; --nacht-diep: #0b0b0b; --goud: #ffe14a; --hulst: #ff5a36; --ivoor: #fff; --inkt: #0b0b0b; --zacht: #b5b5b5; --letter: "Bricolage Grotesque", sans-serif; --titel: Anton, Impact, sans-serif; --decor: none; background: #0b0b0b; }
+html[data-bier="raadsels"] body[data-fase="lobby"] { background: #ffe14a; }
+html[data-bier="raadsels"] #lobby { grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 3vh 5vw; padding: 6vh 5vw; }
+html[data-bier="raadsels"] #lobby h1 { background: none; animation: none; color: #0b0b0b; margin: 0; padding: 0; letter-spacing: -.01em; font-size: min(14vw, 23vh); line-height: 1; align-self: center; text-transform: uppercase; width: min-content; }
+html[data-bier="raadsels"] #lobby .bierbeeld { grid-column: 2; grid-row: 1 / 3; height: min(86vh, 50vw); justify-self: end; align-self: center; aspect-ratio: 1; }
+html[data-bier="raadsels"] #lobby .lobby-tekst { grid-column: 1; grid-row: 1; align-self: center; }
+html[data-bier="raadsels"] #lobby #l-teams { grid-column: 1; grid-row: 2; }
+html[data-bier="raadsels"] .mens { fill: #0b0b0b; transition: opacity 500ms; opacity: .13; }
+html[data-bier="raadsels"] .mens.wel { opacity: 1; }
+html[data-bier="raadsels"] #lobby .chip { background: #0b0b0b; border-color: #0b0b0b; color: #fff; }
+html[data-bier="raadsels"] #lobby .chip-tekst { color: #0b0b0b; }
+html[data-bier="raadsels"] :is(#vraag, #antwoorden) > .bierbeeld { position: absolute; right: 4.5vw; bottom: 5vh; width: 23vw; height: 23vw; }
+html[data-bier="raadsels"] #antwoorden > .bierbeeld { width: 18vw; height: 18vw; }
+html[data-bier="raadsels"] #antwoorden .antwoordvlak { padding-right: 22vw; }
+html[data-bier="raadsels"] .procent { position: absolute; right: 0; bottom: calc(100% + 1.5vh); font: 400 7vw/1 Anton, Impact, sans-serif; color: #ffe14a; }
+html[data-bier="raadsels"] #antwoorden .procent { display: none; }
+html[data-bier="raadsels"] :is(#vraag, #antwoorden) .mens { fill: #fff; opacity: .16; }
+html[data-bier="raadsels"] :is(#vraag, #antwoorden) .mens.wel { fill: #ffe14a; opacity: 1; }
+html[data-bier="raadsels"] #vraag .vraagvlak { padding-right: 29vw; }
+html[data-bier="raadsels"] :is(#v-nr, #a-nr) { font-family: Anton, sans-serif; font-weight: 400; font-size: clamp(1.6rem, 2.4vw, 3rem); }
+html[data-bier="raadsels"] #tijd { font-family: Anton, sans-serif; font-weight: 400; }
+html[data-bier="raadsels"] .klok i { background: #ffe14a; }
+html[data-bier="raadsels"] .goedantwoord { background: #ffe14a; border: 0; border-radius: 0; }
+html[data-bier="raadsels"] .goedantwoord :is(.wat, b, .uitleg) { color: #0b0b0b; }
+html[data-bier="raadsels"] .opties li { border-radius: 0; background: #232323; box-shadow: none; }
+html[data-bier="raadsels"] .opties b { border-radius: 0; }
+html[data-bier="raadsels"] .akaart { border-radius: 0; box-shadow: none; border-width: 0 0 0 .7vw; }
+
+/* ---------- Bluf: de neus van de leugenaar is de klok ---------- */
+html[data-bier="bluf"] { --hout: #cf3420; --vlak: #a82615; --rand: #a82615; --tekst: #fff1d0; --zacht: #fff1d0; --amber: #ffb21f; --vilt: #fff1d0; --inkt: #2a1206; --kop: "Bowlby One", Impact, sans-serif; }
+html[data-bier="bluf"] body { background: #cf3420; }
+html[data-bier="bluf"] #lobby { align-content: start; padding-top: 7vh; }
+html[data-bier="bluf"] #lobby > div:first-child { position: relative; z-index: 2; }
+html[data-bier="bluf"] #lobby h1 { font-size: 12rem; line-height: 1; color: #fff1d0; }
+html[data-bier="bluf"] #lobby #start { display: none; }
+html[data-bier="bluf"] #lobby .bierbeeld { position: absolute; left: 0; right: 0; bottom: 0; height: 66vh; }
+html[data-bier="bluf"] .neus { transform-box: fill-box; transform-origin: right center; animation: lieg 7s cubic-bezier(.3, 0, .2, 1) 700ms infinite both; }
+@keyframes lieg { 0% { transform: scaleX(.12); } 14%, 20% { transform: scaleX(.36); } 34%, 40% { transform: scaleX(.66); } 58%, 90% { transform: scaleX(1); } 100% { transform: scaleX(.12); } }
+html[data-bier="bluf"] .pil { border-color: transparent; background: #a82615; }
+html[data-bier="bluf"] .pil.klaar { background: #2a1206; border-color: var(--k); }
+html[data-bier="bluf"] .gat { border-color: #ffb21f; }
+html[data-bier="bluf"] .vilt { border-radius: .7rem; box-shadow: inset 0 0 0 .3rem #fff1d0, inset 0 0 0 .5rem #cf3420, 0 .7rem 0 #a82615; }
+html[data-bier="bluf"] .vilt.nep { opacity: 1; background: #f0a08d; box-shadow: none; }
+html[data-bier="bluf"] .vilt.nep .van { color: #6d1408; }
+html[data-bier="bluf"] .vilt.echt { background: #ffb21f; box-shadow: inset 0 0 0 .3rem #ffb21f, inset 0 0 0 .5rem #2a1206, 0 .9rem 0 #2a1206; }
+html[data-bier="bluf"] #tijd { position: relative; height: 7.4rem; background: none; border-radius: 0; overflow: visible; margin-left: 9.4rem; }
+html[data-bier="bluf"] #tijd i { position: absolute; left: 0; right: 0; top: 4.2rem; height: 1.7rem; background: #ff9f68; border-radius: 1rem; margin-left: -2.2rem; z-index: 1; }
+html[data-bier="bluf"] #tijd.krap i { background: #ffb21f; }
+html[data-bier="bluf"] #tijd.krap .kopje { animation: schud 260ms ease-in-out infinite alternate; }
+@keyframes schud { from { rotate: -3deg; } to { rotate: 3deg; } }
+html[data-bier="bluf"] #tijd .kopje { position: absolute; left: -9.4rem; top: -.4rem; width: 10rem; height: 8.2rem; }
+html[data-bier="bluf"] #onder { gap: 1vh; }
+html[data-bier="bluf"] body:not([data-fase="schrijf"]) #vraag { font-size: 2.5rem; max-width: 30em; }
+html[data-bier="bluf"] body.vol:not([data-fase="schrijf"]) #vraag { font-size: 1.9rem; }
+html[data-bier="bluf"] .kop { font-size: 1.8rem; }
+html[data-bier="bluf"] body:not(.vol) .vilt { width: min(24rem, 31%); min-height: 10.4rem; padding-bottom: 3.2rem; }
+html[data-bier="bluf"] body:not(.vol) .vilt .t { font-size: 2.6rem; }
+html[data-bier="bluf"] body:not(.vol) .vilt.lang .t { font-size: 2rem; }
+html[data-bier="bluf"] body:not(.vol) .vilt .van { font-size: 1.45rem; }
+html[data-bier="bluf"] body:not(.vol) .kiezers span { font-size: 1.35rem; }
+html[data-bier="bluf"] .vilt.nep .van { color: #5a1006; }
+html[data-bier="bluf"] [data-fase="kies"] #uitleg, html[data-bier="bluf"] [data-fase="onthul"] #tijd { display: none; }
+html[data-bier="bluf"] [data-fase="kies"] #tijd { height: 5.2rem; margin-left: 6.4rem; }
+html[data-bier="bluf"] [data-fase="kies"] #tijd i { top: 2.8rem; height: 1.2rem; margin-left: -1.5rem; }
+html[data-bier="bluf"] [data-fase="kies"] #tijd .kopje { left: -6.6rem; width: 7rem; height: 5.7rem; }
+html[data-bier="bluf"] [data-fase="onthul"] #spel { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+html[data-bier="bluf"] [data-fase="kies"] #spel { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+html[data-bier="bluf"] #uitleg { font-size: 1.7rem; }
+html[data-bier="bluf"] .srij { background: #a82615; }
+
+/* ---------- De Tijdlijn: het archief is omgevallen ---------- */
+html[data-bier="tijdlijn"] #lobby .bierbeeld { height: 66vh; align-self: center; }
+html[data-bier="tijdlijn"] #lobby .inhoud { grid-template-columns: .85fr 1.15fr; }
+html[data-bier="tijdlijn"] #lobby #start { display: none; }
+@media (prefers-reduced-motion: reduce) { .bierbeeld * { animation: none !important; } }
+
+/* ---------- Uit de beoordeling van 30 december 2026: leesbaar op vier meter, en de uitslag net zo sterk als de vraag ---------- */
+/* Hulpregels en toetsen staan op het quizmasterscherm, niet op de tv. */
+html[data-bier] .grootscherm #hulp { display: none; }
+#antwoorden[data-stap="uitslag"] .toets { display: none; }
+/* Confetti valt achter de tekst langs. */
+html:is([data-bier="kennis"], [data-bier="raadsels"], [data-bier="bluf"], [data-bier="muziek"]) .confetti { z-index: 0; }
+html:is([data-bier="kennis"], [data-bier="raadsels"], [data-bier="bluf"], [data-bier="muziek"]) .scherm { z-index: 1; }
+html[data-bier="bluf"] .scherm { position: relative; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .goedantwoord .wat { display: none; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .goedantwoord .uitleg { font-size: clamp(1.3rem, 2.1vw, 2.6rem); font-weight: 700; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .akaart .wie { font-size: clamp(1.3rem, 1.9vw, 2.4rem); }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .akaart.fout { opacity: 1; filter: none; background: #cfc8ba; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .akaart .wat.leeg { color: #5a5f73; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .akaart .oordeel { font-size: clamp(1.1rem, 1.5vw, 1.9rem); }
+html[data-bier="kennis"] .beeld-groot .vraagtekst { text-align: left; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld { grid-template-columns: 1.25fr 0.75fr; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten { grid-template-columns: 1fr; gap: 1.6vh; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .akaart { min-height: 0; padding: 1.2vh 1.4vw; display: grid; grid-template-columns: 1fr auto; align-items: center; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .akaart .wat { font-size: clamp(1.3rem, 2vw, 2.6rem); }
+html[data-bier="kennis"] #a-beeld .beeldkader { position: relative; height: auto; align-self: center; }
+html[data-bier="kennis"] #a-beeld img { height: auto; display: block; }
+html[data-bier="kennis"] .goedvak { position: absolute; top: 0; bottom: 0; width: 25%; border: 0.7vw solid #17a18b; border-radius: 10px; }
+html[data-bier="tijdlijn"] #lobby .bierbeeld svg { overflow: visible; }
+html[data-bier="tijdlijn"] #start-hint { display: none; }
+html[data-bier="tijdlijn"] #lijn:not(:has(> :nth-child(10))) { --kb: 17rem !important; }
+html[data-bier="tijdlijn"] #lijn:not(:has(> :nth-child(10))) .kaart .wat { font-size: 1.6rem; }
+html[data-bier="tijdlijn"] #status { font-size: 1.8rem; }
+html[data-bier="tijdlijn"] .grootscherm .pil { font-size: 1.6rem; }
+html[data-bier="tijdlijn"] .voor .kol { display: none; }
+html[data-bier="tijdlijn"] #balk { height: 18px; }
+html[data-bier="tijdlijn"] #sec { font-size: 3rem; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .akaart .oordeel { position: static; grid-column: 2; grid-row: 1 / 3; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .akaart .wat { grid-column: 1; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .akaart.goed .oordeel { background: #14713f; }
+:is(html[data-bier="kennis"], html[data-bier="raadsels"], html[data-bier="muziek"]) .akaart.fout .oordeel { background: #b5321a; }
+/* Ruimte voor de teamnamen op de viltjes: niet over de vraag en niet onder het goede viltje. */
+html[data-bier="bluf"] body:not(.vol) #viltjes { gap: 2.4rem 2rem; padding-top: 1.4rem; }
+html[data-bier="bluf"] body:not(.vol) .vilt { min-height: 9.6rem; }
+html[data-bier="bluf"] .vilt.echt { scale: 1.04; z-index: 1; }
+html[data-bier="bluf"] .vilt:has(.kiezers) { z-index: 2; }
+html[data-bier="bluf"] [data-fase="onthul"] #uitleg { min-height: 0; }
+
+/* ---------- Raad het geluid: roze, met een speaker die meebeweegt zolang het geluid speelt ---------- */
+html[data-bier="muziek"] body { --nacht: #ff9ecb; --nacht-diep: #ff9ecb; --goud: #2a0a3c; --hulst: #d92b1c; --ivoor: #2a0a3c; --inkt: #fff; --zacht: #5a2a6b; --letter: "Bricolage Grotesque", sans-serif; --titel: var(--letter); background: #ff9ecb; color: #2a0a3c; }
+html[data-bier="muziek"] body::before, html[data-bier="muziek"] body::after { display: none; }
+html[data-bier="muziek"] #lobby { grid-template-columns: 1fr 44vw; grid-template-rows: 1fr auto; gap: 3vh 3vw; padding: 6vh 5vw; }
+html[data-bier="muziek"] :is(#lobby, #einde) h1 { background: none; animation: none; text-shadow: none; color: #2a0a3c; font-weight: 800; font-size: clamp(3.4rem, 8.4vw, 10rem); line-height: .92; letter-spacing: -.045em; padding: 0; margin: 0; }
+html[data-bier="muziek"] #lobby .lobby-tekst { grid-column: 1; grid-row: 1; align-self: center; }
+html[data-bier="muziek"] #lobby #l-teams { grid-column: 1; grid-row: 2; }
+html[data-bier="muziek"] #lobby .bierbeeld { grid-column: 2; grid-row: 1 / 3; height: 84vh; align-self: center; }
+html[data-bier="muziek"] .chip { background: #2a0a3c; border-color: #2a0a3c; color: #fff; }
+html[data-bier="muziek"] .balkkop .soort { background: #2a0a3c; color: #fff; }
+html[data-bier="muziek"] :is(#v-nr, #a-nr, #tijd, .vraagtekst) { color: #2a0a3c; text-shadow: none; }
+html[data-bier="muziek"] .klok { background: #ffffff70; }
+html[data-bier="muziek"] .klok i { background: #2a0a3c; }
+html[data-bier="muziek"] .klok.krap i { background: #d92b1c; }
+html[data-bier="muziek"] #v-geluid { display: none; }
+html[data-bier="muziek"] #vraag > .bierbeeld { position: absolute; right: 5vw; top: 22vh; bottom: 6vh; width: 36vw; }
+html[data-bier="muziek"] #vraag .vraagvlak { padding-right: 42vw; }
+html[data-bier="muziek"] #vraag .vraagtekst { font-size: clamp(3rem, 6.4vw, 8rem); line-height: 1; letter-spacing: -.04em; text-align: left; }
+html[data-bier="muziek"] .kegel { transform-box: fill-box; transform-origin: center; }
+html[data-bier="muziek"] :is(#lobby, #vraag:has(#v-geluid.speelt)) .kegel { animation: kegel 520ms cubic-bezier(.3, 0, .3, 1) infinite; }
+html[data-bier="muziek"] .kegel.klein { animation-delay: -260ms !important; }
+@keyframes kegel { 45% { transform: scale(1.07); } }
+html[data-bier="muziek"] .golfring { fill: none; stroke: #fff; stroke-width: 9; opacity: 0; transform-box: fill-box; transform-origin: center; }
+html[data-bier="muziek"] #vraag:has(#v-geluid.speelt) .golfring { animation: golfring 1500ms ease-out infinite; animation-delay: calc(var(--i) * 500ms); }
+@keyframes golfring { 0% { transform: scale(.55); opacity: 0; } 25% { opacity: .9; } 100% { transform: scale(1.25); opacity: 0; } }
+html[data-bier="muziek"] .goedantwoord { background: #2a0a3c; border: 0; border-radius: 12px; }
+html[data-bier="muziek"] .goedantwoord :is(b, .uitleg) { color: #fff; }
+html[data-bier="muziek"] .akaart { background: #fff; border-width: 0 0 0 .7vw; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { html[data-bier="muziek"] :is(.kegel, .golfring) { animation: none !important; } }
+html[data-bier="muziek"] .akaart :is(.wat, .wie) { color: #2a0a3c; }

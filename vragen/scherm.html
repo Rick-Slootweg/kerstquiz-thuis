@@ -75,7 +75,13 @@ Eigen.start(function () {
   const N = VR.length;
   // Voorbeeldvragen tellen niet mee: niet voor de punten en niet in de nummering.
   const NT = VR.filter((v) => !v.voorbeeld).length;
-  const nummer = (i) => VR[i].voorbeeld ? "Voorbeeld · telt niet mee" : `Vraag ${VR.slice(0, i).filter((v) => !v.voorbeeld).length + 1} van ${NT}`;
+  // Een vraag mag meer dan 1 punt waard zijn (punten) en een eigen naam hebben (label, bijvoorbeeld "90%").
+  const puntenVan = (i) => VR[i].punten || 1;
+  const PUNTIG = VR.some((v) => v.punten > 1);
+  const MAX = VR.reduce((n, v, i) => n + (v.voorbeeld ? 0 : puntenVan(i)), 0);
+  const extra = (i) => (VR[i].label ? VR[i].label + " · " : "");
+  const waard = (i) => (PUNTIG ? ` · ${puntenVan(i)} ${puntenVan(i) === 1 ? "punt" : "punten"}` : "");
+  const nummer = (i) => VR[i].voorbeeld ? "Voorbeeld · telt niet mee" : extra(i) + `Vraag ${VR.slice(0, i).filter((v) => !v.voorbeeld).length + 1} van ${NT}` + waard(i);
   const SEC = SET.seconden || 45;
   const MS = SEC * 1000;
   // Een vraag mag eigen seconden hebben (de stoelendans heeft meer tijd nodig).
@@ -108,7 +114,7 @@ Eigen.start(function () {
   const team = (id) => st.teams.find((t) => t.id === id);
   // Alleen vragen die al publiek zijn nagekeken tellen mee.
   const telt = (i) => !VR[i].voorbeeld && (i < st.v || st.fase === "uitslag" || st.fase === "einde");
-  const totaal = (t) => Object.entries(st.oordeel).reduce((s, [i, o]) => s + (telt(Number(i)) && o[t.id] ? 1 : 0), 0);
+  const totaal = (t) => Object.entries(st.oordeel).reduce((s, [i, o]) => s + (telt(Number(i)) && o[t.id] ? puntenVan(i) : 0), 0);
 
   // ---------- Nakijken ----------
   function schoon(s) {
@@ -145,12 +151,13 @@ Eigen.start(function () {
       st.teams.forEach((t) => { if (ant[t.id] != null && schoon(ant[t.id]) === schoon(v.antwoord)) uit[t.id] = true; });
     } else {
       const hoofd = schoon(v.antwoord);
-      const extra = (v.goed || []).map(schoon).filter((g) => g.length >= 5);
+      // Een korte schrijfwijze ("sims") moet precies kloppen, bij een lange mag een spelfout.
+      const alle = (v.goed || []).map(schoon).filter(Boolean), extra = alle.filter((g) => g.length >= 5);
       st.teams.forEach((t) => {
         const a = schoon(ant[t.id]);
         if (!a) return;
         const grens = hoofd.length < 4 ? 0 : Math.max(1, Math.floor(hoofd.length / 6)); // Kort antwoord (Q, 7, EU): moet precies kloppen
-        if (a === hoofd || afstand(a, hoofd) <= grens || bevatWoord(a, hoofd) || extra.some((g) => g === a || bevatWoord(a, g) || afstand(a, g) <= Math.max(1, Math.floor(g.length / 6)))) uit[t.id] = true;
+        if (a === hoofd || alle.includes(a) || afstand(a, hoofd) <= grens || bevatWoord(a, hoofd) || extra.some((g) => g === a || bevatWoord(a, g) || afstand(a, g) <= Math.max(1, Math.floor(g.length / 6)))) uit[t.id] = true;
       });
     }
     return uit;
@@ -341,7 +348,7 @@ Eigen.start(function () {
   function soorten() { return new Set(VR.map((v) => v.soort)); }
   function tekenLobby() {
     $("l-titel").textContent = SET.naam;
-    $("l-sub").textContent = `${NT} vragen${N > NT ? ` (plus ${N - NT === 1 ? "een voorbeeld" : (N - NT) + " voorbeelden"})` : ""} · ${SEC} seconden per vraag · 1 punt per goed antwoord`;
+    $("l-sub").textContent = `${NT} vragen${N > NT ? ` (plus ${N - NT === 1 ? "een voorbeeld" : (N - NT) + " voorbeelden"})` : ""} · ${SEC} seconden per vraag · ${PUNTIG ? "elke vraag levert meer op" : "1 punt per goed antwoord"}`;
     const s = soorten(), regels = [];
     if (s.has("open")) regels.push("Typ jullie antwoord op de teamtelefoon. Een kleine spelfout mag.");
     if (s.has("schatting")) regels.push("Bij een schatting krijgt het team dat er het dichtst bij zit het punt.");
@@ -427,7 +434,7 @@ Eigen.start(function () {
     $("e-sub").textContent = SET.naam;
     const rij = [...st.teams].sort((a, b) => totaal(b) - totaal(a));
     const plaats = (t) => 1 + st.teams.filter((x) => totaal(x) > totaal(t)).length;
-    $("stand").innerHTML = rij.map((t, i) => `<div class="rij ${plaats(t) === 1 ? "eerste" : ""}" style="--k:${t.kleur};animation-delay:${(rij.length - 1 - i) * 600 + 200}ms"><span class="plaats">${plaats(t)}</span><span class="stip" style="background:${t.kleur}"></span><span class="naam">${S.esc(t.naam)}</span><b>${totaal(t)}<small> van ${NT}</small></b></div>`).join("");
+    $("stand").innerHTML = rij.map((t, i) => `<div class="rij ${plaats(t) === 1 ? "eerste" : ""}" style="--k:${t.kleur};animation-delay:${(rij.length - 1 - i) * 600 + 200}ms"><span class="plaats">${plaats(t)}</span><span class="stip" style="background:${t.kleur}"></span><span class="naam">${S.esc(t.naam)}</span><b>${totaal(t)}<small> van ${MAX}</small></b></div>`).join("");
     setTimeout(() => confetti({ particleCount: 180, spread: 110, origin: { y: 0.6 }, colors: ["#f2c26b", "#fbf5e8", rij[0] ? rij[0].kleur : "#fff"] }), (rij.length - 1) * 600 + 700);
   }
 

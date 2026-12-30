@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quizmasterscherm</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800;900&display=swap">
+<style>
+:root { --grond: #0b2f27; --vlak: #123f35; --lijn: #2a5a4e; --tekst: #fff6e2; --zacht: #b6d0c5; --goud: #ffb21f; --inkt: #2a1206; --goed: #6fe0a0; --fout: #ff9c86; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--grond); color: var(--tekst); font: 600 18px/1.4 Figtree, system-ui, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+[hidden] { display: none !important; }
+header { display: flex; align-items: baseline; gap: 1.2rem; padding: 1rem 1.8rem; border-bottom: 1px solid var(--lijn); }
+header b { font-size: 1.35rem; font-weight: 900; }
+header span { color: var(--zacht); }
+#klok { margin-left: auto; font-size: 2.6rem; line-height: 1; font-weight: 900; color: var(--tekst); font-variant-numeric: tabular-nums; }
+#klok.krap { color: var(--fout); }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; min-height: 0; }
+#nu { padding: 1.6rem 1.8rem; overflow: auto; }
+#nu h1 { margin: 0 0 1rem; font-size: 2.1rem; line-height: 1.2; font-weight: 900; text-wrap: balance; }
+#nu ol, #nu ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; font-size: 1.5rem; line-height: 1.35; max-width: 34em; counter-reset: n; }
+#nu ol li { counter-increment: n; display: grid; grid-template-columns: 2.2rem 1fr; }
+#nu ol li::before { content: counter(n); color: var(--goud); font-weight: 900; }
+#nu .opties { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; font-size: 1.15rem; color: var(--zacht); margin-bottom: 1.2rem; }
+#nu .antwoord { background: var(--goud); color: var(--inkt); border-radius: 12px; padding: 1rem 1.3rem; max-width: 46rem; }
+#nu .antwoord small { display: block; font-size: 1rem; font-weight: 700; }
+#nu .antwoord b { display: block; font-size: 2.1rem; line-height: 1.15; font-weight: 900; }
+#nu .uitleg { font-size: 1.3rem; max-width: 36em; margin: 1.1rem 0 0; }
+#nu .fase { color: var(--zacht); margin: 0 0 0.5rem; }
+aside { border-left: 1px solid var(--lijn); padding: 1.6rem 1.4rem; overflow: auto; }
+aside h2 { margin: 0 0 0.8rem; font-size: 1.1rem; font-weight: 800; color: var(--zacht); }
+.team { display: grid; grid-template-columns: auto 1fr auto; gap: 0.1rem 0.7rem; align-items: center; width: 100%; padding: 0.7rem 0.9rem; margin-bottom: 0.6rem; border: 2px solid transparent; border-radius: 10px; background: var(--vlak); color: inherit; font: inherit; text-align: left; }
+button.team { cursor: pointer; border-color: var(--lijn); }
+.team i { width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--k); }
+.team .naam { font-weight: 800; overflow-wrap: anywhere; }
+.team .staat { font-weight: 800; color: var(--zacht); }
+.team .staat.goed { color: var(--goed); } .team .staat.fout { color: var(--fout); }
+.team .tekst { grid-column: 2 / 4; color: var(--zacht); font-size: 1rem; overflow-wrap: anywhere; }
+footer { display: flex; align-items: center; gap: 0.8rem; padding: 0.9rem 1.8rem; border-top: 1px solid var(--lijn); }
+footer button { min-height: 3.6rem; padding: 0 1.5rem; border-radius: 10px; border: 2px solid var(--lijn); background: none; color: var(--tekst); font: 800 1.1rem Figtree, sans-serif; cursor: pointer; }
+footer button:hover, button.team:hover { background: #1b5144; }
+#verder { margin-left: auto; min-width: 19rem; background: var(--goud); border-color: var(--goud); color: var(--inkt); font-size: 1.25rem; }
+#verder:hover { background: #ffc552; }
+#melding { color: var(--goud); font-weight: 800; }
+:focus-visible { outline: 3px solid var(--tekst); outline-offset: 2px; }
+#los { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--grond); padding: 2rem; font-size: 1.4rem; }
+#los b { font-size: 2rem; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; overflow: auto; } #nu, aside { overflow: visible; } aside { border-left: 0; border-top: 1px solid var(--lijn); } footer { flex-wrap: wrap; } #verder { min-width: 0; flex: 1; } }
+</style>
+</head>
+<body>
+<header><b id="kop"></b><span id="sub"></span><span id="klok" hidden></span></header>
+<main><section id="nu"></section><aside><h2 id="t-kop">Wie doen mee</h2><div id="teams"></div></aside></main>
+<footer><button id="terug">Stap terug</button><button id="pauze" hidden>Pauze</button><button id="geluid" hidden></button><button id="stop" hidden>Stop deze plek</button><span id="melding" role="status"></span><button id="verder">Verder</button></footer>
+<div id="los"><div><b>Geen verbinding met het grote scherm</b><br>Laat de quiz open staan in een ander venster van deze browser.</div></div>
+<script src="regie.js"></script>
+<script src="alleen.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id), esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const doe = (wat) => Regie.kanaal && Regie.kanaal.postMessage({ type: "doe", wat });
+  const zet = (el, html) => { if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; } };
+  let laatst = 0, s = null;
+  if (Regie.kanaal) Regie.kanaal.onmessage = ({ data: m }) => { if (m && m.type === "stand") { laatst = Date.now(); s = m.stand; $("los").hidden = true; teken(); } };
+  setInterval(() => { if (Date.now() - laatst > 3500) $("los").hidden = false; }, 1000);
+  const regels = (l) => `<ol>${l.map((r) => `<li>${esc(r)}</li>`).join("")}</ol>`;
+  const uitleg = (r) => `<h1>${esc(r.naam)}</h1>${regels(r.uitleg)}`;
+
+  function teken() {
+    window.Alleen.zet(document, !!s.alleen);
+    const n = s.nu, r = s.ronde, inRonde = s.fase === "ronde" && n && !n.lobby && !n.klaar;
+    $("kop").textContent = r && !["opening", "lobby", "einde"].includes(s.fase) ? r.naam : s.titel;
+    $("sub").textContent = inRonde ? n.kop : { opening: "Opening", lobby: "Aanmelden", intro: `Ronde ${s.nr} van ${s.aantal}`, ronde: `Ronde ${s.nr} van ${s.aantal}`, tussen: `Tussenstand na ronde ${s.nr} van ${s.aantal}`, einde: "De finale" }[s.fase];
+    let h = "", stap = n && s.fase === "ronde" ? n.stap : "";
+    if (s.fase === "opening") { h = `<h1>${s.open ? "De titel staat op de tv" : "Klaar voor de start"}</h1><ul><li>${s.open ? "Heet iedereen welkom. Hierna kan iedereen zich aanmelden." : "Zet het grote scherm op de tv en maak het beeldvullend met F11."}</li></ul>`; stap = s.open ? "Naar het aanmelden" : "Start de opening"; }
+    else if (s.fase === "lobby") { h = `<h1>Laat iedereen zich aanmelden</h1>${regels(["Scan de code op de tv. Kies op je telefoon: alleen spelen of als team.", `Lukt scannen niet? De code is ${s.kamer}.`, `Vanavond ${s.aantal} rondes: ${s.programma.join(", ")}.`, "De winnaar van een ronde krijgt 10 punten, daarna 7, 5, 3, 2 en 1."])}`; stap = "Eerste ronde"; }
+    else if (s.fase === "intro" || (s.fase === "ronde" && (!n || n.lobby))) { h = uitleg(r); stap = s.fase === "intro" ? "Open de ronde" : stap || "Begin de ronde"; }
+    else if (s.fase === "ronde" && n.klaar) h = "<h1>Deze ronde is klaar</h1>";
+    else if (inRonde) h = `<p class="fase">${esc(n.fase)}</p><h1>${esc(n.vraag)}</h1>${n.opties ? `<div class="opties">${n.opties.map((o, i) => `<span>${"ABCDEF"[i]}. ${esc(o)}</span>`).join("")}</div>` : ""}<div class="antwoord"><small>${n.open ? "Het antwoord, nog niet voorlezen" : "Het antwoord"}</small><b>${esc(n.antwoord)}</b></div>${n.uitleg ? `<p class="uitleg">${esc(n.uitleg)}</p>` : ""}`;
+    else if (s.fase === "tussen") { h = s.hierna ? `<h1>Hierna: ${esc(s.hierna.naam)}</h1>${regels(s.hierna.uitleg)}` : "<h1>Dit was de laatste ronde. Hierna de finale.</h1>"; stap = s.hierna ? "Volgende ronde" : "Naar de finale"; }
+    else if (s.fase === "einde") { h = `<h1>${s.af ? "De winnaar is bekend" : "Onthul de eindstand, van achter naar voren"}</h1><ul><li>${s.af ? "Proost!" : "Rechts zie je de uitslag alvast. Nog niets verklappen."}</li></ul>`; stap = s.af ? "" : "Volgende plaats onthullen"; }
+    zet($("nu"), h);
+    const t = [...s.teams]; if (["tussen", "einde"].includes(s.fase)) t.sort((a, b) => b.totaal - a.totaal);
+    $("t-kop").textContent = inRonde && n.wissel ? "Tik om goed of fout te wisselen" : inRonde && n.open ? `${t.filter((x) => ((n.teams || {})[x.id] || {}).klaar).length} van ${t.length} klaar` : "Wie doen mee";
+    zet($("teams"), t.map((x) => {
+      const m = (inRonde && (n.teams || {})[x.id]) || null, i = s.teams.findIndex((y) => y.id === x.id), k = inRonde && n.wissel;
+      const staat = m ? (m.goed !== undefined ? (m.goed ? "Goed" : "Fout") : n.open ? (m.klaar ? "Klaar" : "Bezig") : "") : `${x.totaal} p`;
+      return `<${k ? `button data-i="${i + 1}"` : "div"} class="team" style="--k:${esc(x.kleur)}"><i></i><span class="naam">${esc(x.naam)}</span><span class="staat ${staat === "Goed" || staat === "Klaar" ? "goed" : staat === "Fout" ? "fout" : ""}">${staat}</span>${m && m.tekst ? `<span class="tekst">${esc(m.tekst)}</span>` : ""}</${k ? "button" : "div"}>`;
+    }).join("") || "<p>Nog niemand</p>");
+    const kl = $("klok"); kl.hidden = !inRonde || n.rest == null; if (!kl.hidden) { const z = Math.ceil(n.rest / 1000); kl.textContent = n.pauze ? "Pauze" : z; kl.classList.toggle("krap", z <= 10); }
+    $("pauze").hidden = !(inRonde && n.pauzeKan); $("pauze").textContent = inRonde && n.pauze ? "Ga door" : "Pauze";
+    $("geluid").hidden = !(inRonde && n.geluid); $("geluid").textContent = (inRonde && n.geluid) || "";
+    $("stop").hidden = !(inRonde && n.stop); $("terug").hidden = !!(s.fase === "ronde" && n && (n.geenTerug || n.lobby));
+    $("verder").hidden = !stap; $("verder").textContent = stap; $("melding").textContent = s.melding || "";
+  }
+  $("verder").onclick = () => { if (!$("verder").hidden) doe(" "); };
+  $("terug").onclick = () => doe("Backspace");
+  $("pauze").onclick = () => doe("p");
+  $("geluid").onclick = () => doe("m");
+  $("stop").onclick = () => doe("stop");
+  $("teams").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) doe(b.dataset.i); };
+  // Dezelfde toetsen als op het grote scherm. Altijd de spatie zelf, ook als er een knop is aangeklikt.
+  document.addEventListener("keydown", (e) => {
+    if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); if (!e.repeat) $("verder").onclick(); }
+    else if (e.repeat) return;
+    else if (e.key === "Backspace" || e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); if (!$("terug").hidden) doe("Backspace"); }
+    else if (e.key.toLowerCase() === "p") { if (!$("pauze").hidden) doe("p"); }
+    else if (e.key.toLowerCase() === "m") { if (!$("geluid").hidden) doe("m"); }
+  });
+  document.addEventListener("keyup", (e) => { if (e.key === " ") e.preventDefault(); });
+})();
+</script>
+</body>
+</html>

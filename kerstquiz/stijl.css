@@ -378,7 +378,7 @@ body { background: radial-gradient(ellipse at 50% 0%, #491322, transparent 70%),
 /* Het programma in de lobby: elke ronde staat er alvast in haar eigen letter en kleur. */
 #programma .rnaam { line-height: 1.1; }
 .rnaam[data-r="geospel"]   { font-family: "Fraunces", Georgia, serif; font-weight: 700; letter-spacing: -0.02em; color: #fff1d6; }
-.rnaam[data-r="muziek"]    { font-family: "Bungee", sans-serif; font-weight: 400; color: #fff; text-shadow: 0 0 0.08em #fff, 0 0 0.35em #ff4fa3, 0 0 0.8em #ff4fa3; }
+.rnaam:is([data-r="muziek"], [data-r="noten"])    { font-family: "Bungee", sans-serif; font-weight: 400; color: #fff; text-shadow: 0 0 0.08em #fff, 0 0 0.35em #ff4fa3, 0 0 0.8em #ff4fa3; }
 .rnaam[data-r="pixelate"]  { font-family: "Press Start 2P", monospace; font-size: 0.7em; color: #ff4f93; text-shadow: 0.18em 0.18em 0 #22c7e8; }
 .rnaam[data-r="kennis"]    { font-family: "Libre Caslon Text", Georgia, serif; font-weight: 700; color: #e2b45a; }
 .rnaam[data-r="tijdlijn"]  { font-family: "UnifrakturMaguntia", serif; font-weight: 400; font-size: 1.2em; color: #fff6dc; }
@@ -403,13 +403,15 @@ body { background: radial-gradient(ellipse at 50% 0%, #491322, transparent 70%),
 [data-r="geospel"]::before { background: radial-gradient(ellipse at 50% 120%, #1d3a6b 0, transparent 60%), radial-gradient(circle at 20% 20%, #ffffff10 0 1px, transparent 2px) 0 0 / 7vh 7vh, #05070d; }
 [data-r="geospel"] .rtitel { font-family: "Fraunces", Georgia, serif; font-weight: 700; letter-spacing: -0.035em; color: #fff1d6; }
 [data-r="geospel"] .rtitel .r2 { font-style: italic; padding-right: 0.12em; background: linear-gradient(100deg, #fff1d6, #f0c27b 45%, #b8862f 65%, #fff1d6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Een naam van één woord: rechtop, anders wordt de w een sierletter. */
+[data-r="geospel"] .rtitel .r1:empty + .r2 { font-style: normal; }
 #intro[data-r="geospel"] .rtitel { animation: rVervaag 1400ms var(--curve) both; }
 @keyframes rVervaag { from { opacity: 0; filter: blur(18px); letter-spacing: 0.08em; } }
 
 /* Muziek: roze neon dat aanflikkert in een platenzaak. */
-[data-r="muziek"]::before { background: repeating-radial-gradient(circle at 88% 112%, #ffffff09 0 2px, transparent 2px 9px), radial-gradient(ellipse at 50% 50%, #ff4fa322, transparent 60%), #0c0614; }
-[data-r="muziek"] .rtitel { font-family: "Bungee", sans-serif; color: #fff; text-shadow: 0 0 0.06em #fff, 0 0 0.25em #ff4fa3, 0 0 0.6em #ff4fa3, 0 0 1.2em #ff4fa380; }
-#intro[data-r="muziek"] .rtitel { animation: rNeon 1600ms linear both; }
+:is([data-r="muziek"], [data-r="noten"])::before { background: repeating-radial-gradient(circle at 88% 112%, #ffffff09 0 2px, transparent 2px 9px), radial-gradient(ellipse at 50% 50%, #ff4fa322, transparent 60%), #0c0614; }
+:is([data-r="muziek"], [data-r="noten"]) .rtitel { font-family: "Bungee", sans-serif; color: #fff; text-shadow: 0 0 0.06em #fff, 0 0 0.25em #ff4fa3, 0 0 0.6em #ff4fa3, 0 0 1.2em #ff4fa380; }
+#intro:is([data-r="muziek"], [data-r="noten"]) .rtitel { animation: rNeon 1600ms linear both; }
 @keyframes rNeon { 0%, 18%, 22%, 40%, 44% { opacity: 0.08; text-shadow: none; } 20%, 42%, 100% { opacity: 1; } }
 
 /* Pixelate: crème papier, pixelletters die in blokken scherp worden. */
@@ -473,8 +475,8 @@ body { background: radial-gradient(ellipse at 50% 0%, #491322, transparent 70%),
 :is(#intro, #s-wacht)[data-r="geospel"] .rtitel .r2 { background-size: 250% 100%; animation: kqGlans 7s ease-in-out 1.4s infinite; }
 @keyframes kqGlans { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
 /* Muziek: het neonbord hapert af en toe. */
-#intro[data-r="muziek"] .rtitel { animation: rNeon 1600ms linear both, kqNeon 8s linear 1.6s infinite; }
-#s-wacht[data-r="muziek"] .rtitel { animation: kqNeon 8s linear infinite; }
+#intro:is([data-r="muziek"], [data-r="noten"]) .rtitel { animation: rNeon 1600ms linear both, kqNeon 8s linear 1.6s infinite; }
+#s-wacht:is([data-r="muziek"], [data-r="noten"]) .rtitel { animation: kqNeon 8s linear infinite; }
 @keyframes kqNeon { 0%, 86%, 100% { opacity: 1; } 87% { opacity: 0.2; text-shadow: none; } 88% { opacity: 1; } 90% { opacity: 0.35; text-shadow: none; } 91.5% { opacity: 1; } }
 /* Pixelate: de titel valt even uiteen in blokjes en wordt weer scherp. */
 #intro[data-r="pixelate"] .rtitel { animation: rPixel 1200ms steps(6, end) both, kqPixel 8s linear 1.2s infinite; }
@@ -630,7 +632,7 @@ body[data-prijs="eervol"] { background: radial-gradient(ellipse at 50% 18%, #5a1
 #programma .rnaam { justify-self: start; }
 #programma .rnaam[data-r="geospel"] { padding-right: 0.1em; background: linear-gradient(100deg, #fff1d6 0 35%, #f0c27b 45%, #b8862f 55%, #fff1d6 65% 100%) 0 0 / 250% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: kqGlans 7s ease-in-out 0.4s infinite; }
-#programma .rnaam[data-r="muziek"] { animation: kqNeon 8s linear 1.2s infinite; }
+#programma .rnaam:is([data-r="muziek"], [data-r="noten"]) { animation: kqNeon 8s linear 1.2s infinite; }
 #programma .rnaam[data-r="pixelate"] { display: inline-block; animation: progPixel 8s linear 2.6s infinite; }
 @keyframes progPixel { 0%, 84%, 100% { filter: none; transform: none; } 85% { filter: blur(6px); transform: scale(1.12); animation-timing-function: steps(5, end); } 95% { filter: none; transform: none; } }
 #programma .rnaam[data-r="kennis"] { background: linear-gradient(105deg, #e2b45a 0 40%, #fffbe9 50%, #e2b45a 60% 100%) 0 0 / 300% 100%;
@@ -646,3 +648,12 @@ body[data-prijs="eervol"] { background: radial-gradient(ellipse at 50% 18%, #5a1
 [data-fase="einde"] #aanpassen { right: 14px; background: #1a050b; } [data-fase="lobby"] #aanpassen, [data-fase="opening"] #aanpassen, [data-fase="einde"] #aanpassen { display: inline-flex; }
 [data-fase="opening"] #aanpassen { z-index: 14; right: 14px; background: #1a050b; }
 .lteam .tfoto { width: 2.2em; height: 2.2em; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--k); flex: none; }
+
+/* Bluf: bierviltjes op een donkere toog */
+.rnaam[data-r="bluf"] { font-family: "Alfa Slab One", Rockwell, serif; font-weight: 400; color: #ffb52e; }
+[data-r="bluf"]::before { background: radial-gradient(ellipse at 50% 30%, #ffb52e24, transparent 60%), repeating-linear-gradient(90deg, transparent 0 11vw, #0000004d 11vw calc(11vw + 2px)), #1c100a; }
+[data-r="bluf"] .rtitel { font-family: "Alfa Slab One", Rockwell, serif; font-weight: 400; color: #ffb52e; }
+#intro[data-r="bluf"] .rtitel { animation: rStempel 700ms cubic-bezier(0.5, 0, 0.75, 0) both; }
+
+#quizmaster { position: fixed; left: 14px; bottom: 12px; z-index: 14; min-height: 2rem; padding: 0 1em; font-size: 0.8rem; display: none; }
+[data-fase="opening"] #quizmaster, [data-fase="lobby"] #quizmaster { display: inline-flex; }
