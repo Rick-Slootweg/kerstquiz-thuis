@@ -657,3 +657,15 @@ body[data-prijs="eervol"] { background: radial-gradient(ellipse at 50% 18%, #5a1
 
 #quizmaster { position: fixed; left: 14px; bottom: 12px; z-index: 14; min-height: 2rem; padding: 0 1em; font-size: 0.8rem; display: none; }
 [data-fase="opening"] #quizmaster, [data-fase="lobby"] #quizmaster { display: inline-flex; }
+
+/* Zeven tot tien deelnemers: alle rijen passen onder elkaar op het scherm. */
+#balken:has(.balk:nth-child(7)) { --tussen: 0.7vh; --rij: calc(59vh / var(--n) - 0.7vh); }
+#balken:has(.balk:nth-child(7)) .balk { font-size: clamp(1.1rem, 2.9vh, 2.4rem); }
+#einde:not(.klaar) #eindstand:has(.rij:nth-child(7)) { gap: 0.8vh; }
+#einde:not(.klaar) #eindstand:has(.rij:nth-child(7)) .rij { min-height: 6.2vh; font-size: clamp(1.1rem, 2.9vh, 2.4rem); }
+#einde:not(.klaar):has(.rij:nth-child(7)) h1 { font-size: min(5vw, 9vh); }
+#einde.klaar #eindstand:has(.rij:nth-child(6)) { display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: 0.8vh 1vw; width: min(1100px, 70vw); }
+#einde.klaar #eindstand:has(.rij:nth-child(6)) .rij { min-height: 5.2vh; font-size: clamp(1rem, 2.5vh, 2.2rem); }
+
+/* Foto's in de tussenstand en de eindstand */
+:is(.balk, #eindstand .rij) .tfoto { width: 1.7em; height: 1.7em; margin: 0 .1em; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 .12em var(--k); flex: none; }

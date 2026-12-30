@@ -75,7 +75,7 @@ footer button:hover, button.team:hover { background: #1b5144; }
     $("sub").textContent = inRonde ? n.kop : { opening: "Opening", lobby: "Aanmelden", intro: `Ronde ${s.nr} van ${s.aantal}`, ronde: `Ronde ${s.nr} van ${s.aantal}`, tussen: `Tussenstand na ronde ${s.nr} van ${s.aantal}`, einde: "De finale" }[s.fase];
     let h = "", stap = n && s.fase === "ronde" ? n.stap : "";
     if (s.fase === "opening") { h = `<h1>${s.open ? "De titel staat op de tv" : "Klaar voor de start"}</h1><ul><li>${s.open ? "Heet iedereen welkom. Hierna kan iedereen zich aanmelden." : "Zet het grote scherm op de tv en maak het beeldvullend met F11."}</li></ul>`; stap = s.open ? "Naar het aanmelden" : "Start de opening"; }
-    else if (s.fase === "lobby") { h = `<h1>Laat iedereen zich aanmelden</h1>${regels(["Scan de code op de tv. Kies op je telefoon: alleen spelen of als team.", `Lukt scannen niet? De code is ${s.kamer}.`, `Vanavond ${s.aantal} rondes: ${s.programma.join(", ")}.`, "De winnaar van een ronde krijgt 10 punten, daarna 7, 5, 3, 2 en 1."])}`; stap = "Eerste ronde"; }
+    else if (s.fase === "lobby") { h = `<h1>Laat iedereen zich aanmelden</h1>${regels(["Scan de code op de tv. Kies op je telefoon: alleen spelen of als team.", `Lukt scannen niet? De code is ${s.kamer}.`, `Vanavond ${s.aantal} rondes: ${s.programma.join(", ")}.`, s.teams.length > 6 ? "De winnaar van een ronde krijgt 15 punten, daarna 12, 10, 8, 6, 5, 4, 3, 2 en 1." : "De winnaar van een ronde krijgt 10 punten, daarna 7, 5, 3, 2 en 1."])}`; stap = "Eerste ronde"; }
     else if (s.fase === "intro" || (s.fase === "ronde" && (!n || n.lobby))) { h = uitleg(r); stap = s.fase === "intro" ? "Open de ronde" : stap || "Begin de ronde"; }
     else if (s.fase === "ronde" && n.klaar) h = "<h1>Deze ronde is klaar</h1>";
     else if (inRonde) h = `<p class="fase">${esc(n.fase)}</p><h1>${esc(n.vraag)}</h1>${n.opties ? `<div class="opties">${n.opties.map((o, i) => `<span>${"ABCDEF"[i]}. ${esc(o)}</span>`).join("")}</div>` : ""}<div class="antwoord"><small>${n.open ? "Het antwoord, nog niet voorlezen" : "Het antwoord"}</small><b>${esc(n.antwoord)}</b></div>${n.uitleg ? `<p class="uitleg">${esc(n.uitleg)}</p>` : ""}`;
@@ -100,7 +100,7 @@ footer button:hover, button.team:hover { background: #1b5144; }
   $("pauze").onclick = () => doe("p");
   $("geluid").onclick = () => doe("m");
   $("stop").onclick = () => doe("stop");
-  $("teams").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) doe(b.dataset.i); };
+  $("teams").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) doe(String(b.dataset.i % 10)); };
   // Dezelfde toetsen als op het grote scherm. Altijd de spatie zelf, ook als er een knop is aangeklikt.
   document.addEventListener("keydown", (e) => {
     if (e.key === " " || e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); if (!e.repeat) $("verder").onclick(); }

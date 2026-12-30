@@ -54,11 +54,12 @@
     if (m.thema === "bier" && document.querySelector(".grootscherm")) {
       document.documentElement.dataset.bier = set || location.pathname.split("/").slice(-2)[0];
       document.head.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "../bierstijl/rondes.css" }));
-      document.head.appendChild(Object.assign(document.createElement("script"), { src: "../bierstijl/rondes.js" }));
+      wacht = new Promise((klaar) => { document.head.appendChild(Object.assign(document.createElement("script"), { src: "../bierstijl/rondes.js", onload: klaar, onerror: klaar })); setTimeout(klaar, 3000); });
     }
     // De presentator legt het spel zelf uit: geen spelregels op het beginscherm.
     if (m.kaal) document.head.appendChild(document.createElement("style")).textContent = "#l-regels,#lobby .uitleg,#lobby .inleiding,#lobby .meedoen,#lobby>div>p{display:none!important}";
   }
+  var wacht = null;
   window.Eigen = {
     aan,
     bron: (x) => media[x] || x || "",
@@ -76,7 +77,9 @@
         if (e.source !== window.parent || !e.data || !e.data.kerstquiz || e.data.type !== "inhoud") return;
         window.removeEventListener("message", op); clearInterval(klok); clearTimeout(traag);
         const t = document.getElementById("eigen-traag"); if (t) t.remove();
-        pasToe(e.data); spel();
+        pasToe(e.data);
+        // Eerst de tekeningen binnen, dan pas het spel: anders mist de eindstand zijn beeld na verversen.
+        wacht ? wacht.then(() => spel()) : spel();
       });
       vraag();
     },

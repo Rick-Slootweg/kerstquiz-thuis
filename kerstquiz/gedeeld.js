@@ -1,7 +1,7 @@
 // Gedeelde hulpjes voor het grote scherm en de telefoons.
 (function () {
   // Geen groen en geen rood: die betekenen goed en fout.
-  const TEAMKLEUREN = ["#22c7e8", "#ffa927", "#b48cff", "#ff5fc8", "#f2e15a", "#7aa7ff"];
+  const TEAMKLEUREN = ["#22c7e8", "#ffa927", "#b48cff", "#ff5fc8", "#f2e15a", "#7aa7ff", "#4fd17a", "#ff6a55", "#e9edf2", "#c98b4b"];
 
   function getal(x) {
     return Math.round(x).toLocaleString("nl-NL");

@@ -33,4 +33,6 @@ window.KERSTQUIZ = {
   ],
   // Punten voor de tussenstand per plaats in een ronde (1e, 2e, 3e, ...). Gelijk geëindigd = gelijke punten.
   puntenPerPlaats: [10, 7, 5, 3, 2, 1],
+  // Bij meer dan zes deelnemers, zodat ook plek zeven tot en met tien nog punten krijgt.
+  puntenPerPlaatsGroot: [15, 12, 10, 8, 6, 5, 4, 3, 2, 1],
 };

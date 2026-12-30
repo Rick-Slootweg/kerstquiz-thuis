@@ -1,6 +1,6 @@
 // Gedeelde hulpjes voor het grote scherm en de telefoons.
 (function () {
-  const TEAMKLEUREN = ["#ff4f93", "#22c7e8", "#3ddc84", "#ffa927", "#8b6cff", "#ff6b3d"];
+  const TEAMKLEUREN = ["#ff4f93", "#22c7e8", "#3ddc84", "#ffa927", "#8b6cff", "#ff6b3d", "#f2e15a", "#ff9fd6", "#e9edf2", "#c98b4b"];
 
   function getal(x) {
     return Math.round(x).toLocaleString("nl-NL");

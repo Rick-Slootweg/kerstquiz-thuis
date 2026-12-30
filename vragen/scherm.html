@@ -312,7 +312,7 @@ Eigen.start(function () {
     } else if (TERUGTOETS.includes(e.key)) terug();
     else if (k === "p") pauze();
     else if (k === "m" && VR[st.v] && VR[st.v].geluid) { if (speler.paused) { if (speler.ended) speler.currentTime = 0; speler.play().catch(() => {}); } else speler.pause(); }
-    else if (/^[1-6]$/.test(e.key) && st.teams[Number(e.key) - 1]) wissel(st.teams[Number(e.key) - 1].id);
+    else if (/^[0-9]$/.test(e.key) && st.teams[(Number(e.key) + 9) % 10]) wissel(st.teams[(Number(e.key) + 9) % 10].id);
   });
   document.addEventListener("keyup", (e) => { if (e.key.toLowerCase() === "h") document.body.classList.remove("hulp-aan"); });
   $("a-kaarten").addEventListener("click", (e) => { const k = e.target.closest("[data-id]"); if (k) wissel(k.dataset.id); });

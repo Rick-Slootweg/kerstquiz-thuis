@@ -64,7 +64,7 @@
 <section class="scherm" id="ronde"></section>
 
 <section class="scherm" id="tussen">
-  <h1>Tussenstand</h1>
+  <h1 class="tkop"><span class="titel">Tussenstand</span></h1>
   <div class="onderkop" id="tussen-label"></div>
   <div class="winnaar" id="tussen-winnaar"></div>
   <div id="balken"></div>
@@ -209,6 +209,7 @@ Inhoud.laad().then(function (QUIZ) {
   const BIER = QUIZ.thema === "bier" && !QUIZ.werk;
   let danser = "";
   if (BIER) {
+    document.querySelector("#tussen .tkop").classList.add("lichtkrant"); // het kratje staat ook boven de tussenstand
     document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="bier.css">');
     window.Bier.aankleden(QUIZ.voor);
   }
@@ -300,6 +301,8 @@ Inhoud.laad().then(function (QUIZ) {
     if (m.type === "inhoud-graag" && venster && e.source === venster.contentWindow) return e.source.postMessage(Object.assign({ kerstquiz: true, type: "inhoud" }, Inhoud.voorRonde(QUIZ, r.id)), "*");
     if (m.type === "uitslag" && m.scores) {
       st.uitslag[r.id] = { ruw: m.scores, punten: plaatspunten(m.scores) };
+      // Schuift er later iemand aan, dan gaan ook de eerdere rondes naar dezelfde puntentabel.
+      Object.values(st.uitslag).forEach((u) => { if (u.ruw) u.punten = plaatspunten(u.ruw); });
       bewaar();
     }
     if (m.type === "verder") naarTussen();
@@ -311,7 +314,7 @@ Inhoud.laad().then(function (QUIZ) {
   });
   // Ruwe scores → punten voor de tussenstand per plaats. Gelijk = gelijke punten; geen score = 0.
   function plaatspunten(ruw) {
-    const P = KQ.puntenPerPlaats;
+    const P = st.teams.length > 6 ? KQ.puntenPerPlaatsGroot : KQ.puntenPerPlaats;
     const rij = st.teams.map((t) => ({ id: t.id, s: Number(ruw[t.id]) || 0 })).sort((a, b) => b.s - a.s);
     const uit = {};
     rij.forEach((x) => {
@@ -503,7 +506,7 @@ Inhoud.laad().then(function (QUIZ) {
     $("lobby-teams").innerHTML = st.teams.length
       ? st.teams.map((t) => `<div class="lteam" style="--k:${t.kleur}"><div class="naam">${t.foto ? `<img class="tfoto" src="${S.esc(t.foto)}" alt="">` : `<span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>`}${S.esc(t.naam)}</div>${t.alleen ? "" : `<div class="spelers">${t.spelers && t.spelers.length ? t.spelers.map(S.esc).join(" · ") : "Nog geen spelers ingevuld"}</div>`}</div>`).join("")
       : `<p class="zacht leeg">Nog niemand. Scan de QR-code en speel alleen of als team.${QUIZ.werk ? "" : " Maak meteen een foto: die danst mee bij de uitslag."}</p>`;
-    $("start-hint").textContent = st.teams.length >= S.TEAMKLEUREN.length ? `Vol: maximaal ${S.TEAMKLEUREN.length} teams.` : "";
+    $("start-hint").textContent = st.teams.length >= S.TEAMKLEUREN.length ? `Vol: maximaal ${S.TEAMKLEUREN.length} deelnemers.` : "";
   }
   // Rondenaam als opgemaakte titel: het laatste woord apart, zodat elke stijl het kan accentueren.
   function rTitel(r) {
@@ -538,6 +541,9 @@ Inhoud.laad().then(function (QUIZ) {
 
   function rang(f = totaal) { return [...st.teams].map((t) => ({ t, s: f(t) })).sort((a, b) => b.s - a.s); }
   const plaatsIn = (rij, s) => rij.findIndex((y) => y.s === s) + 1;
+  // De foto van een deelnemer, of anders zijn kleur.
+  window.fotoVan = (id) => (st.teams.find((t) => t.id === id) || {}).foto || ""; // voor de eindstand in een ronde
+  const gezicht = (t) => t.foto ? `<img class="tfoto" src="${S.esc(t.foto)}" alt="">` : `<span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>`;
   function tekenTussen(nieuweFase) {
     const r = ronde();
     const u = st.uitslag[r.id];
@@ -559,7 +565,7 @@ Inhoud.laad().then(function (QUIZ) {
     $("balken").innerHTML = nu.map(({ t, s }, i) => {
       const oud = voor.findIndex((x) => x.t.id === t.id);
       const e = erbij(t);
-      return `<div class="balk" data-nieuw="${i}" style="--k:${t.kleur};--i:${oud}"><span class="plaats">${plaatsIn(voor, s - e)}</span><span class="naam"><span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>${S.esc(t.naam)}</span><div class="baan"><div class="vul" data-w="${(s / max) * 100}" style="width:${((s - e) / max) * 100}%"></div></div><b>${s}${e ? `<span class="erbij">+${e}</span>` : ""}</b></div>`;
+      return `<div class="balk" data-nieuw="${i}" style="--k:${t.kleur};--i:${oud}"><span class="plaats">${plaatsIn(voor, s - e)}</span><span class="naam">${gezicht(t)}${S.esc(t.naam)}</span><div class="baan"><div class="vul" data-w="${(s / max) * 100}" style="width:${((s - e) / max) * 100}%"></div></div><b>${s}${e ? `<span class="erbij">+${e}</span>` : ""}</b></div>`;
     }).join("");
     const rijen = [...$("balken").children];
     requestAnimationFrame(() => requestAnimationFrame(() => rijen.forEach((b) => { const v = b.querySelector(".vul"); v.style.width = v.dataset.w + "%"; })));
@@ -595,7 +601,7 @@ Inhoud.laad().then(function (QUIZ) {
     const rest = G.slice(0, -1).reverse(); // plaats 2, 3, ... van boven naar beneden
     const zichtbaar = (g) => G.indexOf(g) < st.onthuld;
     $("eindstand").innerHTML = rest.map((g) => g.teams.map(({ t, s }) =>
-      `<div class="rij ${zichtbaar(g) ? "open" : ""} ${G.indexOf(g) === st.onthuld - 1 ? "net" : ""}" style="--k:${t.kleur}"><span class="plaats">${g.p}</span>${zichtbaar(g) ? `<span class="stip" style="background:${t.kleur};color:${t.kleur}"></span><span class="naam">${S.esc(t.naam)}</span><b>${s}</b>` : `<span class="naam dicht">?</span><b></b>`}</div>`).join("")).join("");
+      `<div class="rij ${zichtbaar(g) ? "open" : ""} ${G.indexOf(g) === st.onthuld - 1 ? "net" : ""}" style="--k:${t.kleur}"><span class="plaats">${g.p}</span>${zichtbaar(g) ? `${gezicht(t)}<span class="naam">${S.esc(t.naam)}</span><b>${s}</b>` : `<span class="naam dicht">?</span><b></b>`}</div>`).join("")).join("");
     const trommel = st.onthuld === G.length - 0.5;
     const klaar = st.onthuld >= G.length;
     $("trommel").classList.toggle("aan", trommel);

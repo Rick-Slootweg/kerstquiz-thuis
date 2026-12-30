@@ -94,4 +94,53 @@
       <path d="M20 268H${b / 2 - 8}M20 280H${b / 2 - 8}M20 292H${b / 2 - 24}M${b / 2 + 8} 268H${b - 20}M${b / 2 + 8} 280H${b - 20}M${b / 2 + 8} 292H${b - 50}" stroke="#cfc3a6" stroke-width="6"/></g>`;
     $("#lobby .inhoud").append(doos(`<svg viewBox="0 0 860 660">${knipsel(20, 70, -9, "schip")}${knipsel(560, 20, 8, "tv")}${knipsel(250, 10, -2, "toren")}${knipsel(110, 330, 6, "kroon")}${knipsel(430, 310, -6, "auto", 290)}</svg>`));
   }
+
+  // De eindstand van een ronde: geen lijstje, maar een beeld dat bij de ronde hoort. De ronde meldt de punten via KQ.uitslag.
+  const einde = $("#einde"), BEELD = { bluf: neuzen, muziek: balken, kennis: tegels, raadsels: mensen, tijdlijn: voorpagina }[ronde];
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const foto = (id) => { try { return window.parent.fotoVan(id) || ""; } catch { return ""; } };
+  if (window.KQ && KQ.actief && einde && BEELD) {
+    const meld = KQ.uitslag;
+    KQ.uitslag = (scores) => {
+      meld(scores);
+      const r = KQ.teams.map((t) => ({ ...t, foto: foto(t.id), p: scores[t.id] || 0 })).sort((a, b) => b.p - a.p);
+      const top = Math.max(1, ...r.map((x) => x.p));
+      r.forEach((x) => { x.plek = 1 + r.filter((y) => y.p > x.p).length; x.een = x.p > 0 && x.plek === 1; x.deel = x.p / top; });
+      einde.querySelector(".eindbeeld")?.remove();
+      einde.classList.add("met-beeld"); einde.classList.toggle("druk", r.length > 6);
+      einde.append(Object.assign(document.createElement("div"), { className: "eindbeeld " + ronde, innerHTML: BEELD(r, top) }));
+    };
+  }
+  const kopfoto = (x) => (x.foto ? `<img class="ef" src="${esc(x.foto)}" alt="">` : `<span class="ef leeg">${esc(x.naam.trim()[0] || "").toUpperCase()}</span>`);
+  const rij = (x, i, binnen) => `<div class="er ${x.een ? "een" : ""}" style="--k:${x.kleur};--d:${x.deel};--i:${i}">${binnen}</div>`;
+  // Bluf: hoe meer punten, hoe langer de neus.
+  function neuzen(r) {
+    $("#einde h1").textContent = "De langste neus";
+    const kop = `<svg class="ekop" viewBox="20 10 320 500">${gezicht(180)}<path d="M128 428Q176 444 226 424" fill="none" stroke="#2a1206" stroke-width="15" stroke-linecap="round"/></svg>`;
+    return r.map((x, i) => rij(x, i, `<span class="en">${kopfoto(x)}<span>${esc(x.naam)}</span></span><span class="eb">${kop}<i></i><b>${x.p}</b></span>`)).join("");
+  }
+  // Raad het geluid: de balkjes van een geluidsinstallatie.
+  function balken(r) {
+    $("#einde h1").textContent = "Wie hoorde het best?";
+    return r.map((x, i) => rij(x, i, `<span class="eb"><b>${x.p}</b><i></i></span>${kopfoto(x)}<span class="en">${esc(x.naam)}</span>`)).join("");
+  }
+  // Algemene kennis: voor elk punt een tegel.
+  function tegels(r, top) {
+    $("#einde h1").textContent = "Wie weet het meest?";
+    const vol = Math.max(top, 10);
+    return r.map((x, i) => rij(x, i, `<span class="en">${kopfoto(x)}<span>${esc(x.naam)}</span></span><span class="eb" style="--vol:${vol}">${Array.from({ length: Math.round(x.p) }, (_, j) => { const [k, t] = TEGELS[(j * 5 + i * 3) % 16]; return `<svg style="--j:${j}" viewBox="0 0 100 100"><rect width="100" height="100" fill="${k}"/>${t}</svg>`; }).join("")}<b>${x.p}</b></span>`)).join("");
+  }
+  // De 1% quiz: hoe meer punten, hoe groter het poppetje.
+  function mensen(r) {
+    $("#einde h1").textContent = "Wie is de 1%?";
+    return r.map((x, i) => rij(x, i, `<span class="eb"><b>${x.p}</b>${kopfoto(x)}<i></i></span><span class="en">${esc(x.naam)}</span>`)).join("");
+  }
+  // De Tijdlijn: de winnaar staat op de voorpagina.
+  function voorpagina(r) {
+    const w = r.filter((x) => x.een), namen = w.map((x) => x.naam);
+    const kop = !w.length ? "Niemand wist het" : w.length === 1 ? `${namen[0]} wint` : w.length === 2 ? `${namen[0]} en ${namen[1]} winnen` : `${w.length} winnaars`;
+    const onder = !w.length ? "" : w.length > 2 ? namen.slice(0, -1).join(", ") + " en " + namen.at(-1) : `${w.length === 2 ? "Allebei" : "Met"} ${w[0].p} ${w[0].p === 1 ? "punt" : "punten"}`;
+    return `<div class="voor${kop.length > 18 ? " lang" : ""}"><h3>${esc(kop)}</h3>${onder ? `<p>${esc(onder)}</p>` : ""}<div class="efotos">${w.slice(0, 5).map((x) => `<span style="--k:${x.kleur}">${kopfoto(x)}</span>`).join("")}</div></div>
+      <div class="lijst">${r.map((x, i) => rij(x, i, `<span class="plek">${x.plek}</span>${kopfoto(x)}<span class="en">${esc(x.naam)}</span><b>${x.p}</b>`)).join("")}</div>`;
+  }
 })();

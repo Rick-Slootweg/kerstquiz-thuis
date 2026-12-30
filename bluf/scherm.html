@@ -119,6 +119,7 @@ Eigen.start(function () {
       if (m.klaar && isEcht(tekst)) { st.weiger[m.id] = tekst; delete L()[m.id]; }
       else { delete st.weiger[m.id]; L()[m.id] = { tekst, klaar: !!m.klaar }; }
       bewaar(); chips();
+      if (!m.klaar) return; // een half getypt antwoord hoeft niet terug naar alle telefoons
       if (st.teams.every((t) => (L()[t.id] || {}).klaar)) setTimeout(() => { if (st.fase === "schrijf" && st.teams.every((t) => (L()[t.id] || {}).klaar)) naarKiezen(); }, 900);
     }
     if (m.type === "stem" && team(m.id) && m.n === st.n && st.fase === "kies" && !st.pauze && !(K()[m.id] || {}).klaar) {
@@ -201,17 +202,18 @@ Eigen.start(function () {
     $("uitleg").textContent = helemaal() ? x.uitleg || "" : "";
     const o = f === "schrijf" ? [] : st.opt[st.n] || [];
     document.body.classList.toggle("vol", o.length > 5 || (f === "schrijf" && st.teams.length > 4));
+    document.body.classList.toggle("propvol", o.length > 8);
     // Alleen opnieuw neerleggen als er andere viltjes liggen, anders springen ze bij elke stap.
     const sleutel = st.n + "|" + o.map((y) => y.t).join("|");
     if (sleutel !== viltVan) {
-      viltVan = sleutel; $("viltjes").style.setProperty("--kol", o.length === 4 ? 2 : o.length > 6 ? 4 : 3);
+      viltVan = sleutel; $("viltjes").style.setProperty("--kol", o.length === 4 ? 2 : o.length > 8 ? 5 : o.length > 6 ? 4 : 3);
       $("viltjes").innerHTML = o.map((y, i) => `<div class="vilt ${y.t.length > 24 ? "lang" : ""}" style="--i:${i};--d:${[-2, 1.5, -1, 2, -1.5, 1, -2, 1][i % 8]}deg"><div class="kiezers"></div><span class="t">${S.esc(y.t)}</span><span class="van"></span></div>`).join("");
     }
     const vo = f === "onthul" ? volgorde() : [], open = vo.slice(0, st.stap).flat(), nu = (vo[st.stap - 1] || []);
     [...$("viltjes").children].forEach((el, i) => {
       const y = o[i], z = open.includes(i);
       el.classList.toggle("nep", z && !y.echt); el.classList.toggle("nu", z && !helemaal() && nu.includes(i) && kiezers(st.n, i).length > 0); el.classList.toggle("echt", z && !!y.echt);
-      el.querySelector(".van").textContent = !z ? "" : y.echt ? "Echt waar!" : y.van.length ? "Verzonnen door " + y.van.map((id) => team(id).naam).join(" en ") : "Verzonnen door de quiz";
+      el.querySelector(".van").textContent = !z ? "" : y.echt ? "Echt waar!" : (o.length > 8 ? "Van " : "Verzonnen door ") + (y.van.length ? y.van.map((id) => team(id).naam).join(" en ") : "de quiz");
       el.querySelector(".kiezers").innerHTML = z ? kiezers(st.n, i).map((t) => `<span style="--k:${t.kleur}">${S.esc(t.naam)}</span>`).join("") : "";
     });
     chips();

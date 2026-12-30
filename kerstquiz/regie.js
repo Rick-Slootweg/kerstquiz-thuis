@@ -91,7 +91,7 @@ window.Regie = (function () {
       if (!m || m.type !== "doe") return;
       const w = stand().fase === "ronde" ? venster() : window; if (!w) return;
       if (m.wat === "stop") { const b = w.document.querySelector("#stop"); if (b) { b.click(); b.click(); } }
-      else if (/^( |p|m|Backspace|[1-6])$/.test(m.wat)) w.document.dispatchEvent(new w.KeyboardEvent("keydown", { key: m.wat, code: m.wat === " " ? "Space" : "", bubbles: true, cancelable: true }));
+      else if (/^( |p|m|Backspace|[0-9])$/.test(m.wat)) w.document.dispatchEvent(new w.KeyboardEvent("keydown", { key: m.wat, code: m.wat === " " ? "Space" : "", bubbles: true, cancelable: true }));
       setTimeout(zend, 60);
     };
     setInterval(zend, 500);

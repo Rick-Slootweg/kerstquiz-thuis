@@ -383,3 +383,8 @@ h1,h2,h3 { text-wrap: balance; }
 }
 @keyframes kqVeeg { 0%, 60% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { [data-set="muziek"] #lobby h1, [data-set="kennis"] #lobby h1 { animation: none !important; } }
+
+/* Zeven tot tien deelnemers: de eindstand van de ronde past op het scherm. */
+#stand:has(.rij:nth-child(7)) { gap: 0.7vh; margin-top: 1.5vh; }
+#stand:has(.rij:nth-child(7)) .rij { padding: 0 1.6rem; min-height: 6.3vh; box-sizing: border-box; font-size: min(3.1vh, 2.4rem); }
+#einde:has(.rij:nth-child(7)) h1 { font-size: min(6vw, 11vh) !important; }

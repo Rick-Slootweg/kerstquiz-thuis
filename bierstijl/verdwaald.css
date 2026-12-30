@@ -21,3 +21,33 @@ html[data-bier="geospel"] #lobby-teams .pil:nth-child(6)::after { content: "2 km
 /* Met vijf of zes borden iets lager, zodat alles onder de titel past. */
 html[data-bier="geospel"] #lobby-teams:has(.pil:nth-child(5)) .pil { height: min(7vh, 4.6vw); font-size: min(3.7vh, 2.3vw); }
 html[data-bier="geospel"] #lobby-teams:has(.pil:nth-child(5)) { gap: .8vh; padding-bottom: 6vh; }
+
+/* Zeven tot tien borden: lager en dichter op elkaar, met een kleinere titel. */
+html[data-bier="geospel"] .lobby-links:has(.pil:nth-child(7)) h1 { font-size: min(7.4vw, 15vh); margin-bottom: .1em; }
+html[data-bier="geospel"] #lobby-teams:has(.pil:nth-child(7)) .pil { height: min(5.7vh, 4vw); font-size: min(3.1vh, 1.9vw); }
+html[data-bier="geospel"] #lobby-teams:has(.pil:nth-child(7)) { gap: .6vh; padding: 1.6vh 0 3vh; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(7)::after { content: "linksaf"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(8)::after { content: "71 km"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(9)::after { content: "ver weg"; }
+html[data-bier="geospel"] #lobby-teams .pil:nth-child(10)::after { content: "te ver"; }
+
+/* Eindstand: dezelfde wegwijzer met de punten erop, de winnaar ernaast. */
+html[data-bier="geospel"] .einde-binnen { width: 90vw; display: grid; grid-template-columns: 40vw 1fr; grid-template-rows: 1fr auto auto 1fr; column-gap: 5vw; align-items: center; min-height: 88vh; }
+html[data-bier="geospel"] #einde :is(.label, .spanning, .winnaar) { grid-column: 2; }
+html[data-bier="geospel"] #einde .label { grid-row: 1; align-self: end; }
+html[data-bier="geospel"] #einde .winnaar { grid-row: 2; min-height: 0; }
+html[data-bier="geospel"] #einde .winnaar h1 { font-size: min(8.4vw, 18vh); overflow-wrap: anywhere; }
+html[data-bier="geospel"] #einde .spanning { grid-row: 3; height: auto; margin: 0; }
+html[data-bier="geospel"] #einde .einde-voet { display: none; }
+html[data-bier="geospel"] #einde .stand { grid-column: 1; grid-row: 1 / 5; position: relative; display: flex; flex-direction: column; align-items: flex-start; align-self: end; gap: 1.1vh; margin: 0; padding: 3vh 0 12vh; }
+html[data-bier="geospel"] #einde .stand:has(.rij)::before { content: ""; position: absolute; left: 18vw; top: 0; bottom: 0; width: 1.6vw; border-radius: .8vw .8vw 0 0; background: linear-gradient(90deg, #6b3d1c, #a5683a 45%, #6b3d1c); }
+html[data-bier="geospel"] #einde .stand .rij { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: .6em; width: 32vw; min-height: 0; height: min(9vh, 5.4vw); padding: 0 3vw 0 1.2vw; border-radius: 0; background: #fff3dc; color: #17202e; box-shadow: none; clip-path: polygon(0 0, 91% 0, 100% 50%, 91% 100%, 0 100%); }
+html[data-bier="geospel"] #einde .stand .rij:nth-last-child(odd) { margin-left: 7vw; rotate: -1.6deg; }
+html[data-bier="geospel"] #einde .stand .rij:nth-last-child(even) { padding: 0 1.2vw 0 3vw; rotate: 1.4deg; clip-path: polygon(9% 0, 100% 0, 100% 100%, 9% 100%, 0 50%); }
+html[data-bier="geospel"] #einde .stand .rij :is(.naam, .pt, .plaats) { font-size: min(3.8vh, 2.2vw); color: #17202e; }
+html[data-bier="geospel"] #einde .stand .rij .naam { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-bier="geospel"] #einde .stand .rij .plaats { color: #b3202a; font-weight: 800; }
+html[data-bier="geospel"] #einde .stand .rij .pt { margin-left: auto; }
+html[data-bier="geospel"] #einde .stand.veel { gap: .7vh; padding-bottom: 6vh; }
+html[data-bier="geospel"] #einde .stand.veel .rij { height: min(7vh, 4.4vw); }
+html[data-bier="geospel"] #einde .stand.veel .rij :is(.naam, .pt, .plaats) { font-size: min(3.2vh, 2vw); }

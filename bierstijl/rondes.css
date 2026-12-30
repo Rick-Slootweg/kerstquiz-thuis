@@ -95,7 +95,7 @@ html[data-bier="bluf"] [data-fase="kies"] #tijd .kopje { left: -6.6rem; width: 7
 html[data-bier="bluf"] [data-fase="onthul"] #spel { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 html[data-bier="bluf"] [data-fase="kies"] #spel { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 html[data-bier="bluf"] #uitleg { font-size: 1.7rem; }
-html[data-bier="bluf"] .srij { background: #a82615; }
+html[data-bier="bluf"] .srij:not(.eerste) { background: #a82615; }
 
 /* ---------- De Tijdlijn: het archief is omgevallen ---------- */
 html[data-bier="tijdlijn"] #lobby .bierbeeld { height: 66vh; align-self: center; }
@@ -175,3 +175,129 @@ html[data-bier="muziek"] .goedantwoord :is(b, .uitleg) { color: #fff; }
 html[data-bier="muziek"] .akaart { background: #fff; border-width: 0 0 0 .7vw; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { html[data-bier="muziek"] :is(.kegel, .golfring) { animation: none !important; } }
 html[data-bier="muziek"] .akaart :is(.wat, .wie) { color: #2a0a3c; }
+/* Bluf met meer dan zes spelers: tot elf kaartjes, dus vijf naast elkaar en lager. */
+html[data-bier="bluf"] body.propvol #viltjes { gap: 1.5rem 1.1rem; padding-top: 1rem; }
+html[data-bier="bluf"] body.propvol .vilt { width: calc((100% - 5 * 1.1rem) / 5); min-height: 7.4rem; padding: .7rem .9rem 1.7rem; }
+html[data-bier="bluf"] body.propvol .vilt .t { font-size: 1.75rem; line-height: 1.1; }
+html[data-bier="bluf"] body.propvol .vilt.lang .t { font-size: 1.45rem; }
+html[data-bier="bluf"] body.propvol .vilt .van { font-size: 1.05rem; }
+html[data-bier="bluf"] body.propvol .kiezers span { font-size: 1.05rem; }
+html[data-bier="bluf"] #lobby #l-teams { max-width: 56rem; }
+
+/* Eindstand van een ronde als beeld (zie rondes.js) */
+#einde.met-beeld > :not(h1, .eindbeeld, .krantkop) { display: none; }
+#einde.met-beeld.aan { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; }
+#einde.met-beeld h1 { font-size: min(6.4vw, 11vh) !important; margin: 0; }
+.eindbeeld { width: 88vw; font-size: min(3.6vh, 2.2vw); font-weight: 800; }
+.druk .eindbeeld { font-size: min(2.9vh, 1.9vw); }
+.eindbeeld .er, .eindbeeld .en { min-width: 0; }
+.eindbeeld .en > span:last-child, .eindbeeld .er > .en { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eindbeeld .ef { box-sizing: border-box; flex: none; width: 1.9em; height: 1.9em; border-radius: 50%; border: .12em solid var(--k); object-fit: cover; background: var(--k); }
+.eindbeeld .ef.leeg { display: grid; place-items: center; color: #1a1010; font-size: 1em; line-height: 1; }
+.eindbeeld :is(b, h3) { font-family: var(--ekop, inherit); font-weight: inherit; }
+@keyframes ebreed { from { width: 0; } }
+@keyframes ehoog { from { height: 0; } }
+@keyframes ekomt { from { opacity: 0; scale: .4; } }
+
+/* neuzen en tegels: rijen onder elkaar */
+.eindbeeld:is(.bluf, .kennis) { display: grid; gap: 1.4vh; }
+.druk .eindbeeld:is(.bluf, .kennis) { gap: .6vh; }
+.eindbeeld:is(.bluf, .kennis) .er { display: grid; grid-template: 100% / 9.5em minmax(0, 1fr); align-items: center; gap: 1em; height: min(11vh, calc(68vh / var(--rijen, 6))); }
+.druk .eindbeeld:is(.bluf, .kennis) .er { height: 6.4vh; }
+.eindbeeld:is(.bluf, .kennis) .en { display: flex; align-items: center; gap: .5em; text-align: left; }
+.eindbeeld.bluf { color: #fff1d0; }
+.eindbeeld.bluf .eb { display: flex; align-items: center; height: 100%; }
+.eindbeeld.bluf .ekop { height: 100%; width: auto; aspect-ratio: 320 / 500; flex: none; position: relative; }
+.eindbeeld.bluf i { flex: none; position: relative; z-index: 1; height: 26%; margin: 3% 0 0 -2.2vh; width: calc(3vh + var(--d) * (100% - 9em)); background: #ff9f68; border-radius: 9em; animation: ebreed 1.5s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 90ms + 200ms) both; }
+.eindbeeld.bluf .een i { background: #ffb21f; }
+.eindbeeld.bluf b { margin-left: .5em; font-size: 1.15em; }
+.eindbeeld.bluf .een b { font-size: 1.5em; }
+
+.eindbeeld.kennis { color: #fff3e0; }
+.eindbeeld.kennis .eb { align-items: center; padding-right: 3em; }
+.eindbeeld.kennis .eb { display: flex; height: 100%; }
+.eindbeeld.kennis .eb svg { flex: none; height: 100%; width: calc(100% / var(--vol)); max-width: 11vh; animation: ekomt 260ms cubic-bezier(.2, .8, .2, 1) calc(var(--j) * 110ms + 200ms) both; }
+.druk .eindbeeld.kennis .eb svg { max-width: 6.4vh; }
+.eindbeeld.kennis b { font-size: 1.2em; margin-left: .6em; }
+.eindbeeld.kennis .een b { color: #ffb627; font-size: 1.5em; }
+
+/* balkjes en poppetjes: kolommen naast elkaar */
+.eindbeeld:is(.muziek, .raadsels) { display: flex; justify-content: center; align-items: stretch; gap: 1.4vw; height: 72vh; }
+.eindbeeld:is(.muziek, .raadsels) .er { flex: 1 1 0; max-width: 12vw; display: flex; flex-direction: column; align-items: center; gap: 1vh; }
+.eindbeeld:is(.muziek, .raadsels) .en { max-width: 100%; font-size: .8em; }
+.eindbeeld:is(.muziek, .raadsels) .eb { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.eindbeeld:is(.muziek, .raadsels) i { flex: none; width: 100%; animation: ehoog 1.5s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 90ms + 200ms) both; }
+.eindbeeld:is(.muziek, .raadsels) .een b { font-size: 1.7em; }
+.eindbeeld.muziek { color: #2a0a3c; }
+.eindbeeld.muziek i { height: calc(2.4vh + var(--d) * 80%); margin-top: .8vh; background: repeating-linear-gradient(0deg, #2a0a3c 0 1.8vh, #0000 1.8vh 2.4vh); }
+.eindbeeld.muziek .een i { background: repeating-linear-gradient(0deg, #ff5a36 0 1.8vh, #0000 1.8vh 2.4vh); }
+.eindbeeld.raadsels { color: #fff; align-items: stretch; }
+.eindbeeld.raadsels .ef { width: 2.5em; height: 2.5em; margin: .6vh 0; }
+.eindbeeld.raadsels i { width: 78%; height: calc(5vh + var(--d) * 66%); background: #3a3a3a; border-radius: 3.2vh 3.2vh 0 0; }
+.eindbeeld.raadsels .een i { background: #ffe14a; }
+.eindbeeld.raadsels .een b { color: #ffe14a; }
+
+/* voorpagina */
+.eindbeeld.tijdlijn { display: grid; grid-template-columns: 1.35fr 1fr; gap: 4vw; align-items: center; color: #1b1712; --ekop: "Playfair Display", Georgia, serif; font-family: var(--ekop); }
+.eindbeeld.tijdlijn h3 { margin: 0; font-weight: 900; font-size: min(13vh, 7.4vw); line-height: .95; text-wrap: balance; overflow-wrap: anywhere; }
+.eindbeeld.tijdlijn p { margin: 1.6vh 0 2.4vh; font-style: italic; font-weight: 500; font-size: 1.15em; }
+.eindbeeld.tijdlijn .voor { text-align: left; }
+.eindbeeld.tijdlijn .efotos { display: flex; gap: 1vw; border-top: 3px solid #1b1712; padding-top: 2vh; }
+.eindbeeld.tijdlijn .efotos .ef { display: grid; width: min(34vh, 20vw); height: min(34vh, 20vw); border-radius: 0; border: 0; filter: grayscale(1) contrast(1.15); }
+.eindbeeld.tijdlijn .efotos .ef.leeg { font: 900 min(20vh, 12vw)/1 var(--ekop); color: #fffaf0; background: #1b1712; filter: none; }
+.eindbeeld.tijdlijn .efotos:has(span:nth-child(3)) .ef { width: min(16vh, 9vw); height: min(16vh, 9vw); font-size: min(11vh, 6vw); }
+.eindbeeld.tijdlijn .lijst { border-top: 3px solid #1b1712; }
+.eindbeeld.tijdlijn .er { display: grid; grid-template-columns: 1.6em auto minmax(0, 1fr) auto; gap: .6em; align-items: center; padding: .28em .2em; border-bottom: 1px solid #1b1712; text-align: left; }
+.eindbeeld.tijdlijn .plek { color: #b3202a; }
+.eindbeeld.tijdlijn .een .en { background: linear-gradient(#0000 55%, #ffe14a 55%); justify-self: start; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) { .eindbeeld * { animation: none !important; } }
+
+.eindbeeld.tijdlijn .efotos:not(:has(span:nth-child(3)))::after { content: ""; flex: 1; background: linear-gradient(90deg, #0000 48%, #efe8d8 48% 52%, #0000 52%), repeating-linear-gradient(0deg, #0000 0 1.4vh, #c9bfa8 1.4vh 2.1vh); }
+
+/* Vijf of meer deelnemers bij het nakijken: lage kaarten naast elkaar, zodat het antwoord en de uitleg vrij blijven. */
+#antwoorden:has(.akaart:nth-child(5)) > .bierbeeld { display: none; }
+html[data-bier="raadsels"] #antwoorden:has(.akaart:nth-child(5)) .antwoordvlak { padding-right: 0 !important; }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 2vh 1.4vw; align-content: center; }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(7)) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 1.8vh 1.1vw; }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(5)) .akaart { min-height: 13vh; padding: 1.4vh 1.2vw; transform: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: .6vh .6vw; }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(5)) .akaart > * { grid-column: 1 / 3; }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(5)) .akaart .wie { grid-column: 1; grid-row: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(5)) .akaart .oordeel { position: static; grid-column: 2; grid-row: 1; box-shadow: none; font-size: min(2.6vh, 1.4vw); }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(5)) .akaart .wat { font-size: min(4.6vh, 2.5vw); }
+.antwoordvlak:not(.met-beeld) .kaarten:has(.akaart:nth-child(7)) .akaart .wat { font-size: min(3.8vh, 2vw); }
+/* De namen onder de vraag blijven naast de tekening. */
+html[data-bier="muziek"] #v-teams { max-width: 58vw; }
+html[data-bier="raadsels"] #v-teams { max-width: 64vw; }
+:is(html[data-bier="muziek"], html[data-bier="raadsels"]) #v-teams:has(> :nth-child(6)) { font-size: min(2.5vh, 1.4vw); gap: 1vh .7vw; }
+/* Bluf met veel kaartjes: groter, want er is ruimte over. */
+html[data-bier="bluf"] body.propvol .vilt { min-height: 8.6rem; }
+html[data-bier="bluf"] body.propvol .vilt .t { font-size: 2.05rem; }
+html[data-bier="bluf"] body.propvol .vilt.lang .t { font-size: 1.7rem; }
+html[data-bier="bluf"] body.propvol .vilt .van { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-bier="bluf"] body.propvol .kiezers span { font-size: 1.2rem; }
+
+.eindbeeld.tijdlijn .lijst .ef { width: 1.6em; height: 1.6em; font-size: .85em; }
+
+.kaarten:has(.akaart:nth-child(7)) .oordeel { padding: .45em; }
+.kaarten:has(.akaart:nth-child(7)) .oordeel span { display: none; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten:has(.akaart:nth-child(5)) { grid-template-columns: 1fr 1fr; gap: 1vh 1vw; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten:has(.akaart:nth-child(5)) .akaart { padding: .7vh .9vw; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten:has(.akaart:nth-child(5)) .akaart .oordeel { padding: .45em; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten:has(.akaart:nth-child(5)) .akaart .oordeel span { display: none; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten:has(.akaart:nth-child(5)) .akaart .wie { font-size: min(2.5vh, 1.5vw); white-space: nowrap; overflow: hidden; }
+html[data-bier="kennis"] .antwoordvlak.met-beeld .kaarten:has(.akaart:nth-child(5)) .akaart .wat { font-size: min(2.9vh, 1.7vw); }
+.kaarten:has(.akaart:nth-child(5)) .akaart.goed { transform: none; }
+/* Elf kaartjes liggen in drie rijen en moeten dus lager. */
+html[data-bier="bluf"] body.propvol #viltjes:has(.vilt:nth-child(11)) { gap: 1.4rem 1.1rem; }
+html[data-bier="bluf"] body.propvol #viltjes:has(.vilt:nth-child(11)) .vilt { min-height: 7.2rem; padding: .5rem .7rem 1.7rem; }
+html[data-bier="bluf"] body.propvol #viltjes:has(.vilt:nth-child(11)) .t { font-size: 1.75rem; }
+html[data-bier="bluf"] body.propvol #viltjes:has(.vilt:nth-child(11)) .lang .t { font-size: 1.45rem; }
+html[data-bier="bluf"] body.propvol #viltjes:has(.vilt:nth-child(11)) .van { font-size: 1.15rem; bottom: .45rem; }
+html[data-bier="bluf"] body.propvol #viltjes:has(.vilt:nth-child(11)) .kiezers span { font-size: 1.05rem; }
+.eindbeeld.tijdlijn .lang h3 { font-size: min(8.5vh, 4.8vw); }
+.eindbeeld.tijdlijn .lang .efotos .ef { width: min(28vh, 16vw); height: min(28vh, 16vw); }
+html[data-bier="raadsels"] #lobby:has(.chip:nth-child(6)) h1 { font-size: min(11vw, 17vh); }
+html[data-bier="raadsels"] #lobby:has(.chip:nth-child(6)) { gap: 2vh 4vw; padding: 5vh 4vw; }
+html[data-bier="raadsels"] #lobby:has(.chip:nth-child(6)) .bierbeeld { height: min(76vh, 42vw); }
+html[data-bier="raadsels"] #lobby:has(.chip:nth-child(6)) #l-teams { font-size: min(2.6vh, 1.4vw); gap: 1vh .7vw; }
+html[data-bier="bluf"] #einde h1 { color: #ffc94d; }

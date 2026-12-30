@@ -10,7 +10,7 @@
     [/Scan de QR-code met één telefoon per team\./g, "Scan de QR-code met je eigen telefoon."],
     [/Maak meteen een teamfoto: die danst mee/g, "Maak meteen een foto van jezelf: die danst mee"],
     [/Eén telefoon per team/g, "Ieder een eigen telefoon"], [/1 telefoon of tablet per team/g, "ieder een eigen telefoon"],
-    [/Het spel zit vol\. Doe mee met een ander team\./g, "Het spel zit vol: er kunnen zes spelers meedoen."],
+    [/Het spel zit vol\. Doe mee met een ander team\./g, "Het spel zit vol."],
     [/Die teamnaam is al gekozen/g, "Die naam is al gekozen"], [/\bTeamnaam\b/g, "Je naam"], [/\bJullie teamfoto\b/g, "Jouw foto"], [/^Teamfoto$/g, "Foto"],
     [/^Spelers aanpassen$/g, "Aanpassen"],
     [/Typ jullie antwoord op de teamtelefoon/g, "Typ je antwoord op je telefoon"],
