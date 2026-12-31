@@ -28,7 +28,7 @@ window.Regie = (function () {
         ? [`${v.length} vragen, van makkelijk naar moeilijk. De eerste weet ${v[0].label.replace("%", " procent")} van de mensen, de laatste nog maar ${v[v.length - 1].label.replace("%", " procent")}.`, "Je hebt geen kennis nodig, alleen goed nadenken.", `De eerste levert ${p(v[0].punten || 1)} op, de laatste ${p(v[v.length - 1].punten || 1)}.`, "Fout? Je valt niet af, je speelt gewoon door."]
         : v.every((x) => x.geluid) ? [`Je hoort ${v.length} geluiden. Waar is het van?`, "Elk goed antwoord is 1 punt."]
         : [`${v.length} vragen, elk goed antwoord is 1 punt.`];
-      if (v.some((x) => x.hint)) l.splice(0, l.length, `${v.length} zinnen zijn door twaalf talen gehaald en weer terug naar het Nederlands.`, "Wat stond er eerst? Het kan een liedje, een film of een gezegde zijn.", "Halverwege komt er een hint. Goed voor de hint is 2 punten, erna 1 punt.");
+      if (v.some((x) => x.hint)) l.splice(0, l.length, `${v.length} zinnen zijn door allerlei talen gehaald en slecht terugvertaald naar het Nederlands.`, "Wat stond er eerst? Typ het origineel.", "Halverwege komt er een hint. Goed voor de hint is 2 punten, erna 1 punt.");
       if (soort.has("meerkeuze")) l.push("Zie je keuzes? Tik er een aan. Anders typ je het antwoord. Een kleine spelfout mag.");
       else l.push("Typ het antwoord. Een kleine spelfout mag.");
       if (soort.has("schatting")) l.push("Bij een schatting wint het team dat er het dichtst bij zit.");
