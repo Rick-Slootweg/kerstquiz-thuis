@@ -25,7 +25,7 @@
   <div class="balkkop"><span class="nr" id="v-nr"></span><span class="soort" id="v-soort"></span><span id="tijd"></span></div>
   <div class="klok" id="klok"><i id="klok-vul"></i></div>
   <div class="vraagvlak" id="v-vlak">
-    <div class="vraagkant"><div class="vraagtekst" id="v-tekst"></div><ol class="opties" id="v-opties" hidden></ol><div class="geluid" id="v-geluid" hidden><span class="golf"><i></i><i></i><i></i><i></i></span><span>Luister goed</span></div></div>
+    <div class="vraagkant"><div class="vraagtekst" id="v-tekst"></div><ol class="opties" id="v-opties" hidden></ol><div class="hint" id="v-hint" hidden></div><div class="geluid" id="v-geluid" hidden><span class="golf"><i></i><i></i><i></i><i></i></span><span>Luister goed</span></div></div>
     <div class="beeld" id="v-beeld" hidden></div>
   </div>
   <div class="chips" id="v-teams"></div>
@@ -78,7 +78,7 @@ Eigen.start(function () {
   // Een vraag mag meer dan 1 punt waard zijn (punten) en een eigen naam hebben (label, bijvoorbeeld "90%").
   const puntenVan = (i) => VR[i].punten || 1;
   const PUNTIG = VR.some((v) => v.punten > 1);
-  const MAX = VR.reduce((n, v, i) => n + (v.voorbeeld ? 0 : puntenVan(i)), 0);
+  const MAX = VR.reduce((n, v, i) => n + (v.voorbeeld ? 0 : puntenVan(i) + (v.hint ? 1 : 0)), 0);
   const extra = (i) => (VR[i].label ? VR[i].label + " · " : "");
   const waard = (i) => (PUNTIG ? ` · ${puntenVan(i)} ${puntenVan(i) === 1 ? "punt" : "punten"}` : "");
   const nummer = (i) => VR[i].voorbeeld ? "Voorbeeld · telt niet mee" : extra(i) + `Vraag ${VR.slice(0, i).filter((v) => !v.voorbeeld).length + 1} van ${NT}` + waard(i);
@@ -114,7 +114,10 @@ Eigen.start(function () {
   const team = (id) => st.teams.find((t) => t.id === id);
   // Alleen vragen die al publiek zijn nagekeken tellen mee.
   const telt = (i) => !VR[i].voorbeeld && (i < st.v || st.fase === "uitslag" || st.fase === "einde");
-  const totaal = (t) => Object.entries(st.oordeel).reduce((s, [i, o]) => s + (telt(Number(i)) && o[t.id] ? puntenVan(i) : 0), 0);
+  // Een vraag met een hint: goed voor de hint is een punt extra. De hint komt halverwege de tijd.
+  const punt = (i, id) => puntenVan(i) + (VR[i].hint && !((st.laat || {})[i] || {})[id] ? 1 : 0);
+  const hintAan = () => !!VR[st.v].hint && (st.fase !== "vraag" || (st.pauze ? st.restMs : st.tot - Date.now()) <= msVan(st.v) / 2 || !!(st.hint || {})[st.v]);
+  const totaal = (t) => Object.entries(st.oordeel).reduce((s, [i, o]) => s + (telt(Number(i)) && o[t.id] ? punt(Number(i), t.id) : 0), 0);
 
   // ---------- Nakijken ----------
   function schoon(s) {
@@ -183,7 +186,10 @@ Eigen.start(function () {
     }
     if (m.type === "antwoord" && st.fase === "vraag" && m.v === st.v && team(m.id) && !st.pauze) {
       const w = String(m.waarde ?? "").trim().slice(0, VR[st.v].soort === "plekken" ? 400 : 60);
+      const eerder = (st.antwoorden[st.v] || {})[m.id];
       ((st.antwoorden[st.v] ||= {}))[m.id] = w;
+      // Wie na de hint nog iets anders inlevert, speelt voor de punten van na de hint.
+      if (VR[st.v].hint && w !== eerder) (((st.laat ||= {})[st.v] ||= {}))[m.id] = hintAan();
       bewaar(); tekenChips(); zend();
       if (st.teams.every((t) => (st.antwoorden[st.v] || {})[t.id])) st.tot = Math.min(st.tot, Date.now() + 2500);
     }
@@ -200,7 +206,7 @@ Eigen.start(function () {
       tot: st.tot, pauze: st.pauze, restMs: st.restMs, nu: Date.now(),
       binnen: Object.keys(st.antwoorden[st.v] || {}),
       uitslag: st.fase === "uitslag" ? {
-        antwoord: toonAntwoord(v), goed: st.oordeel[st.v] || {}, wat: st.antwoorden[st.v] || {},
+        antwoord: toonAntwoord(v), goed: st.oordeel[st.v] || {}, punt: Object.fromEntries(st.teams.map((t) => [t.id, punt(st.v, t.id)])), wat: st.antwoorden[st.v] || {},
         naast: Object.fromEntries(st.teams.map((t) => [t.id, naast(st.v, t.id)])),
         plekgoed: Object.fromEntries(st.teams.map((t) => [t.id, plekGoed(st.v, t.id)])),
       } : null,
@@ -240,18 +246,30 @@ Eigen.start(function () {
     $("tijd").classList.toggle("krap", sec <= 10);
     $("klok").classList.toggle("krap", sec <= 10);
     $("klok-vul").style.transform = `scaleX(${rest / msVan(st.v)})`;
+    if (VR[st.v].hint) {
+      const aan = hintAan();
+      if (aan && !(st.hint || {})[st.v]) { (st.hint ||= {})[st.v] = true; bewaar(); }
+      if ($("v-hint").classList.contains("aan") !== aan) $("v-hint").classList.toggle("aan", aan);
+    }
     if (!st.pauze && rest <= 0) dicht();
   }, 100);
 
   // ---------- Geluid ----------
   const speler = $("speler");
+  // Slecht vertaald: de computer leest de kromme zin voor, als er een Nederlandse stem is.
+  const stem = window.speechSynthesis; if (stem) stem.getVoices();
+  function leesVoor(t) {
+    if (!stem || SETNAAM !== "vertaald") return;
+    const s = stem.getVoices().filter((x) => /^nl/i.test(x.lang)); if (!s.length) return;
+    const u = new SpeechSynthesisUtterance(t); u.voice = s.find((x) => /NL/.test(x.lang)) || s[0]; u.lang = u.voice.lang; u.rate = 0.9; stem.cancel(); stem.speak(u);
+  }
   function speel() {
     const v = VR[st.v];
-    if (!v.geluid) return;
+    if (!v.geluid) return leesVoor(v.vraag);
     speler.src = Eigen.bron(v.geluid); speler.currentTime = 0;
     speler.play().catch(() => {});
   }
-  function stopGeluid() { speler.pause(); }
+  function stopGeluid() { speler.pause(); if (stem) stem.cancel(); }
   speler.addEventListener("play", () => $("v-geluid").classList.add("speelt"));
   speler.addEventListener("pause", () => $("v-geluid").classList.remove("speelt"));
   speler.addEventListener("ended", () => $("v-geluid").classList.remove("speelt"));
@@ -374,6 +392,7 @@ Eigen.start(function () {
     $("v-nr").textContent = nummer(st.v);
     $("v-soort").textContent = SOORTNAAM[v.soort] || "";
     $("v-tekst").textContent = v.vraag;
+    $("v-hint").hidden = !v.hint; $("v-hint").textContent = v.hint ? "Hint: " + v.hint : ""; $("v-hint").classList.remove("aan");
     // Een kort vraagje bij een plaatje: het plaatje is de ster, de vraag het onderschrift.
     const groot = !!v.beeld && v.vraag.length <= 45;
     $("v-vlak").className = "vraagvlak" + (v.beeld ? (groot ? " beeld-groot" : " met-beeld") : "") + (v.vraag.length > 220 ? " lang zeerlang" : v.vraag.length > 110 ? " lang" : "");
@@ -400,7 +419,7 @@ Eigen.start(function () {
     $("a-goed").classList.toggle("aan", f !== "dicht");
     $("a-goed").classList.toggle("plek", v.soort === "plekken");
     $("a-goed-tekst").textContent = toonAntwoord(v) || "Wat vinden jullie?";
-    $("a-uitleg").textContent = v.uitleg || "";
+    $("a-uitleg").textContent = [v.origineel && `Het origineel: ${v.origineel}`, v.uitleg].filter(Boolean).join(". ");
     // Het plaatje blijft staan; bij een plattegrond komt er bij de uitslag een cirkel om het goede nummer.
     $("a-vlak").classList.toggle("met-beeld", !!v.beeld);
     $("a-beeld").hidden = !v.beeld;
@@ -421,7 +440,7 @@ Eigen.start(function () {
       const goed = !!o[t.id];
       const twijfel = onbekend(v) && !goed;
       const klasse = f === "uitslag" ? (goed ? "goed" : "fout") : f === "nakijk" ? "voorstel " + (goed ? "v-goed" : twijfel ? "v-open" : "v-fout") : "";
-      const stempel = f === "uitslag" ? `<div class="oordeel">${goed ? S.ICOON.goed : S.ICOON.fout}<span>${goed ? "Goed" : "Fout"}</span></div>` : "";
+      const stempel = f === "uitslag" ? `<div class="oordeel">${goed ? S.ICOON.goed : S.ICOON.fout}<span>${goed ? "Goed" + (v.hint ? " +" + punt(st.v, t.id) : "") : "Fout"}</span></div>` : "";
       const toets = f === "nakijk" || f === "uitslag" ? `<span class="toets">${i + 1}<i>${goed ? S.ICOON.goed : twijfel ? S.ICOON.vraag : S.ICOON.fout}</i></span>` : "";
       return `<div class="akaart ${klasse}" data-id="${t.id}" style="--k:${t.kleur};animation-delay:${nieuw && f === "dicht" ? i * 140 : 0}ms">
         <div class="wie"><span class="stip" style="background:${t.kleur}"></span>${S.esc(t.naam)}</div>

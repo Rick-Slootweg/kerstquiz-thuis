@@ -5,11 +5,11 @@
 // Staat een ronde niet in quiz.inhoud, dan speelt die ronde zijn eigen vaste inhoud.
 (function () {
   const SOORT = "kerstquiz-thuis";
-  const VRAAGRONDES = ["muziek", "kennis", "raadsels"];
+  const VRAAGRONDES = ["muziek", "kennis", "raadsels", "vertaald"];
   const NIVEAUS = { makkelijk: [12, 18, 26, 38, 56, 90], normaal: [7, 10, 14, 20, 30, 48], moeilijk: [5, 7, 10, 14, 20, 32] };
   const PUNTEN = [10, 8, 6, 4, 2, 1];
   // Deze rondes hebben geen standaardinhoud: die maak je altijd zelf.
-  const ZELF = { pixelate: "Kies nog je eigen foto's.", raadsels: "Maak nog je eigen plaatjesraadsels." };
+  const ZELF = { pixelate: "Kies nog je eigen foto's.", raadsels: "Maak nog je eigen plaatjesraadsels.", vertaald: "Voeg nog zinnen toe." };
   const kopie = (x) => JSON.parse(JSON.stringify(x));
 
   function standaard() {
@@ -64,6 +64,8 @@
       const u = { soort, vraag: tekst(v.vraag, 600), uitleg: tekst(v.uitleg, 300), beeld: beeld(v.beeld), geluid: geluid(v.geluid), voorbeeld: !!v.voorbeeld };
       if (getal(v.punten)) u.punten = tussen(v.punten, 1, 100, 1);
       if (v.label) u.label = tekst(v.label, 20);
+      if (v.hint) u.hint = tekst(v.hint, 80);
+      if (v.origineel) u.origineel = tekst(v.origineel, 200);
       if (getal(v.seconden)) u.seconden = tussen(v.seconden, 5, 600, 45);
       if (soort === "schatting" || soort === "kies") u.antwoord = getal(v.antwoord) ?? "";
       else if (soort === "plekken") u.antwoord = lijst(v.antwoord).map((x) => tekst(x, 40));

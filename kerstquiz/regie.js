@@ -28,6 +28,7 @@ window.Regie = (function () {
         ? [`${v.length} vragen, van makkelijk naar moeilijk. De eerste weet ${v[0].label.replace("%", " procent")} van de mensen, de laatste nog maar ${v[v.length - 1].label.replace("%", " procent")}.`, "Je hebt geen kennis nodig, alleen goed nadenken.", `De eerste levert ${p(v[0].punten || 1)} op, de laatste ${p(v[v.length - 1].punten || 1)}.`, "Fout? Je valt niet af, je speelt gewoon door."]
         : v.every((x) => x.geluid) ? [`Je hoort ${v.length} geluiden. Waar is het van?`, "Elk goed antwoord is 1 punt."]
         : [`${v.length} vragen, elk goed antwoord is 1 punt.`];
+      if (v.some((x) => x.hint)) l.splice(0, l.length, `${v.length} zinnen zijn door twaalf talen gehaald en weer terug naar het Nederlands.`, "Wat stond er eerst? Het kan een liedje, een film of een gezegde zijn.", "Halverwege komt er een hint. Goed voor de hint is 2 punten, erna 1 punt.");
       if (soort.has("meerkeuze")) l.push("Zie je keuzes? Tik er een aan. Anders typ je het antwoord. Een kleine spelfout mag.");
       else l.push("Typ het antwoord. Een kleine spelfout mag.");
       if (soort.has("schatting")) l.push("Bij een schatting wint het team dat er het dichtst bij zit.");
@@ -68,7 +69,7 @@ window.Regie = (function () {
     }
     const V = ((w.VRAGEN || {})[id] || {}).vragen || [], v = V[s.v]; if (!v) return null;
     const a = (s.antwoorden || {})[s.v] || {}, o = (s.oordeel || {})[s.v] || {}, open = s.fase === "vraag", nakijk = s.fase === "nakijk" || s.fase === "uitslag";
-    return { kop: (v.label ? v.label + " · " : "") + `Vraag ${s.v + 1} van ${V.length}` + (v.punten > 1 || v.label ? ` · ${p(v.punten || 1)}` : ""),
+    return { kop: (v.label ? v.label + " · " : "") + `Vraag ${s.v + 1} van ${V.length}` + (v.hint ? ` · hint: ${v.hint}` : v.punten > 1 || v.label ? ` · ${p(v.punten || 1)}` : ""),
       fase: { vraag: "De teams antwoorden", dicht: "De antwoorden staan op de tv", nakijk: "Kijk na: tik op een team om goed of fout te wisselen", uitslag: "Uitslag" }[s.fase],
       vraag: v.vraag, opties: v.opties, antwoord: String(Array.isArray(v.antwoord) ? kort(v.antwoord) : v.antwoord ?? "") + (v.eenheid ? " " + v.eenheid : ""), uitleg: v.uitleg, rest: open ? klok(s.tot, s.restMs) : null, open, pauze: s.pauze, pauzeKan: open, wissel: nakijk, geluid: v.geluid ? (w.document.getElementById("speler").paused ? "Speel nog een keer" : "Stop het geluid") : "",
       stap: { vraag: "Stop de tijd", dicht: "Laat het antwoord zien", nakijk: "Laat goed en fout zien", uitslag: s.v + 1 < V.length ? "Volgende vraag" : "Eindstand van deze ronde" }[s.fase],

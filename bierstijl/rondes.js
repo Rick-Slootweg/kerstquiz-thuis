@@ -63,6 +63,12 @@
     $("#lobby").append(doos(speaker(false))); $("#vraag").append(doos(speaker(true)));
   }
 
+  // Slecht vertaald: "wat?" in de twaalf talen waar de zinnen doorheen gaan.
+  if (ronde === "vertaald") {
+    const WAT = ["何？", "Mitä?", "Nini?", "ماذا؟", "Mi?", "Hvað?", "뭐?", "Ne?", "什么？", "Beth?", "Τι;", "Zer?"];
+    $("#lobby").append(doos(WAT.map((w, i) => `<span class="praat" style="--i:${i}">${w}</span>`).join("")));
+  }
+
   // Bluf: een man met zonnebril. In de vraag is zijn neus de tijd die nog over is.
   const hoed = (x) => `<path d="M${x - 150} 150H${x + 150}V176H${x - 150}Z" fill="#2a1206"/><path d="M${x - 96} 152V44Q${x} 14 ${x + 96} 44V152Z" fill="#2a1206"/><path d="M${x - 96} 118H${x + 96}V150H${x - 96}Z" fill="#ffb21f"/>`;
   const gezicht = (x) => `<path d="M${x - 108} 170H${x + 108}V400Q${x + 108} 508 ${x} 508Q${x - 108} 508 ${x - 108} 400Z" fill="#ffc79a"/>${hoed(x)}<path d="M${x - 122} 214H${x + 122}V232H${x + 104}Q${x + 100} 292 ${x + 56} 292Q${x + 14} 292 ${x + 10} 236H${x - 10}Q${x - 14} 292 ${x - 56} 292Q${x - 100} 292 ${x - 104} 232H${x - 122}Z" fill="#2a1206"/>`;
@@ -96,7 +102,7 @@
   }
 
   // De eindstand van een ronde: geen lijstje, maar een beeld dat bij de ronde hoort. De ronde meldt de punten via KQ.uitslag.
-  const einde = $("#einde"), BEELD = { bluf: neuzen, muziek: balken, kennis: tegels, raadsels: mensen, tijdlijn: voorpagina }[ronde];
+  const einde = $("#einde"), BEELD = { bluf: neuzen, muziek: balken, kennis: tegels, raadsels: mensen, tijdlijn: voorpagina, vertaald: balken }[ronde];
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const foto = (id) => { try { return window.parent.fotoVan(id) || ""; } catch { return ""; } };
   if (window.KQ && KQ.actief && einde && BEELD) {
@@ -108,7 +114,7 @@
       r.forEach((x) => { x.plek = 1 + r.filter((y) => y.p > x.p).length; x.een = x.p > 0 && x.plek === 1; x.deel = x.p / top; });
       einde.querySelector(".eindbeeld")?.remove();
       einde.classList.add("met-beeld"); einde.classList.toggle("druk", r.length > 6);
-      einde.append(Object.assign(document.createElement("div"), { className: "eindbeeld " + ronde, innerHTML: BEELD(r, top) }));
+      einde.append(Object.assign(document.createElement("div"), { className: "eindbeeld " + (ronde === "vertaald" ? "muziek vertaald" : ronde), innerHTML: BEELD(r, top) }));
     };
   }
   const kopfoto = (x) => (x.foto ? `<img class="ef" src="${esc(x.foto)}" alt="">` : `<span class="ef leeg">${esc(x.naam.trim()[0] || "").toUpperCase()}</span>`);
@@ -121,7 +127,7 @@
   }
   // Raad het geluid: de balkjes van een geluidsinstallatie.
   function balken(r) {
-    $("#einde h1").textContent = "Wie hoorde het best?";
+    $("#einde h1").textContent = ronde === "vertaald" ? "Wie begreep er iets van?" : "Wie hoorde het best?";
     return r.map((x, i) => rij(x, i, `<span class="eb"><b>${x.p}</b><i></i></span>${kopfoto(x)}<span class="en">${esc(x.naam)}</span>`)).join("");
   }
   // Algemene kennis: voor elk punt een tegel.

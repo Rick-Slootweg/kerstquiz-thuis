@@ -18,6 +18,7 @@ Inhoud.laad().then(async function (q) {
     if (id === "bluf") return { seconden: BLUF_CONFIG.seconden, vragen: BLUF };
     if (id === "noten") return { seconden: NOTEN_CONFIG.seconden, nummers: NOTEN };
     if (id === "zandloper") return { seconden: ZANDLOPER_CONFIG.seconden, kaarten: ZANDLOPER_KAARTEN, woorden: ZANDLOPER_WOORDEN };
+    if (id === "vertaald") return { seconden: 40, vragen: [] };
     return { seconden: window.VRAGEN[id].seconden || 45, vragen: window.VRAGEN[id].vragen };
   }
   // Opgeschoond via dezelfde weg als een geopend bestand, zodat alle velden er zijn.
@@ -77,7 +78,7 @@ Inhoud.laad().then(async function (q) {
   function zet(p, w) { const d = p.split("."), k = d.pop(); d.reduce((o, x) => o[x], q)[k] = w; }
 
   // ---------- Beginscherm ----------
-  const EENHEID = { geospel: ["plek", "plekken"], pixelate: ["foto", "foto's"], tijdlijn: ["gebeurtenis", "gebeurtenissen"], zandloper: ["kaartje", "kaartjes"], noten: ["nummer", "nummers"] };
+  const EENHEID = { geospel: ["plek", "plekken"], pixelate: ["foto", "foto's"], tijdlijn: ["gebeurtenis", "gebeurtenissen"], zandloper: ["kaartje", "kaartjes"], noten: ["nummer", "nummers"], vertaald: ["zin", "zinnen"] };
   function samenvatting(id) {
     const i = q.inhoud[id], l = lijstVan(id, i || vasteInhoud(id)), n = l.filter((x) => !x.proef && !x.voorbeeld).length, e = EENHEID[id] || ["vraag", "vragen"];
     if (id === "zandloper" && !n) return `${Object.values((i || vasteInhoud(id)).woorden).flat().length} losse woorden · ${i ? "zelf ingesteld" : "standaard"}`;
@@ -114,11 +115,12 @@ Inhoud.laad().then(async function (q) {
       tijdlijn: "De eerste kaart ligt met jaartal op tafel. Daarna leggen de teams elke gebeurtenis ervoor, ertussen of erna.",
       bluf: "Schrijf een waar maar bizar verhaal en zet drie puntjes op de plek van het ontbrekende stuk. De teams vullen iets in dat echt klinkt, daarna raadt iedereen welk antwoord waar is.",
       noten: "Teams horen steeds een langer stuk en typen de titel. Hoe eerder, hoe meer punten. Laat de computer een melodie spelen, of speel zelf een nummer af, bijvoorbeeld van je eigen afspeellijst. Zet je afspeellijst dan in dezelfde volgorde.",
+      vertaald: "Typ een zin uit een liedje, een gezegde of een film en druk op de knop. De zin gaat door twaalf talen en komt krom terug. De teams raden wat het was. Halverwege komt de hint: ervoor goed is 2 punten, erna 1 punt. Voor het vertalen gaat de zin naar de vertaaldienst MyMemory.",
       zandloper: "Uitleggen zonder het woord zelf te noemen. Elk team krijgt drie beurten van vijf woorden. Eerst komen de kaartjes, daarna de losse woorden." }[id] || "Teams antwoorden op hun telefoon. Jij keurt getypte antwoorden zelf goed of fout.";
   }
   function ronde(id) {
     const i = q.inhoud[id], r = deRonde(id), l = lijstVan(id, i), b = `inhoud.${id}`, f = fouten;
-    const nieuw = { geospel: "Plek toevoegen", pixelate: "Foto's kiezen", tijdlijn: "Gebeurtenis toevoegen", zandloper: "Kaartje toevoegen", noten: "Melodie toevoegen" }[id] || "Vraag toevoegen";
+    const nieuw = { geospel: "Plek toevoegen", pixelate: "Foto's kiezen", tijdlijn: "Gebeurtenis toevoegen", zandloper: "Kaartje toevoegen", noten: "Melodie toevoegen", vertaald: "Zin toevoegen" }[id] || "Vraag toevoegen";
     const sec = { geospel: "Seconden per plek", pixelate: "Seconden per stap", tijdlijn: "Seconden per kaart", zandloper: "Seconden per beurt", noten: "Seconden per stap", bluf: "Seconden om te schrijven" }[id] || "Seconden per vraag";
     $("blad").innerHTML = `
       <button class="tekstknop" data-doe="terug">Terug naar alle rondes</button>
@@ -162,6 +164,11 @@ Inhoud.laad().then(async function (q) {
         <label>Ook goed (met komma's ertussen, mag leeg)<input type="text" data-ook="${b}" data-ookveld="ook" value="${esc((x.ook || []).join(", "))}" autocomplete="off"></label>
         <div class="rij" style="margin:0"><span class="plekstat">Dit nummer speel je zelf af</span>${proef}</div>`;
     },
+    vertaald: (v, b, n) => `${veld("Het origineel (zien de teams pas bij het antwoord)", b + ".origineel", v.origineel, 'maxlength="200"')}
+      <div class="rij" style="margin:0"><button class="knop omlijnd klein" data-doe="vertaal" data-i="${n}" ${bezigMet === n ? "disabled" : ""}>${bezigMet === n ? "Onderweg…" : v.vraag ? "Nog een keer door twaalf talen" : "Haal door twaalf talen"}</button><span class="plekstat" id="reis-${n}"></span></div>
+      ${gebied("Wat de teams zien", b + ".vraag", v.vraag, 'maxlength="600"')}
+      <div class="twee">${veld("Goede antwoord", b + ".antwoord", v.antwoord, 'maxlength="120"')}${veld("Hint, bijvoorbeeld de artiest", b + ".hint", v.hint, 'maxlength="80"')}</div>
+      <div class="twee"><label>Ook goed (met komma's ertussen)<input type="text" data-ook="${b}" value="${esc((v.goed || []).join(", "))}" autocomplete="off"></label>${veld("Soort, bijvoorbeeld Liedje", b + ".label", v.label, 'maxlength="20"')}</div>`,
     vragen: (v, b, n, id) => {
       if (v.soort === "plekken" || v.soort === "kies") return `<p>${esc(v.vraag)}</p><p class="plekstat">Deze bijzondere vraag kun je laten staan of weghalen, maar niet aanpassen.</p>`;
       const g = v.soort === "meerkeuze" ? `<div><label>Antwoorden, met een bolletje bij het goede</label><div class="opties" style="margin-top:6px">${[0, 1, 2, 3].map((x) => `<div><input type="radio" name="goed-${n}" data-goed="${b}" value="${x}" ${v.opties[x] && v.opties[x] === v.antwoord ? "checked" : ""} aria-label="Antwoord ${"ABCD"[x]} is goed"><input type="text" data-optie="${b}" data-x="${x}" value="${esc(v.opties[x] || "")}" maxlength="120" placeholder="Antwoord ${"ABCD"[x]}" aria-label="Antwoord ${"ABCD"[x]}" autocomplete="off"></div>`).join("")}</div></div>`
@@ -207,7 +214,28 @@ Inhoud.laad().then(async function (q) {
     open = id; fouten = id && !verse ? I.controleer(q, id) : []; verse = false;
     teken(); scrollTo(0, 0); wijzig();
   }
-  let verse = false;
+  let verse = false, bezigMet = -1;
+  // Slecht vertaald: elke taal vertaalt wat de vorige ervan maakte.
+  const TALEN = [["ja", "Japans"], ["fi", "Fins"], ["sw", "Swahili"], ["ar", "Arabisch"], ["hu", "Hongaars"], ["is", "IJslands"], ["ko", "Koreaans"], ["tr", "Turks"], ["zh-CN", "Chinees"], ["cy", "Welsh"], ["el", "Grieks"], ["eu", "Baskisch"], ["nl", "Nederlands"]];
+  async function vertaal(n) {
+    const v = q.inhoud.vertaald.vragen[n]; if (!v.origineel || !v.origineel.trim()) return toast("Typ eerst het origineel.");
+    if (bezigMet >= 0) return;
+    if (!navigator.onLine) return toast("Voor het vertalen is internet nodig.");
+    bezigMet = n; teken();
+    let t = v.origineel.trim(), van = "nl", gelukt = 0;
+    for (const [taal, naam] of TALEN) {
+      const p = $("reis-" + n); if (p) p.textContent = naam;
+      try {
+        const j = await (await fetch("https://api.mymemory.translated.net/get?" + new URLSearchParams({ q: t, langpair: van + "|" + taal, mt: "1" }), { signal: AbortSignal.timeout(12000) })).json();
+        if (Number(j.responseStatus) !== 200) throw new Error(j.responseDetails);
+        const m = (j.matches || []).find((x) => /^MT/.test(x["created-by"] || "")), uit = String(m ? m.translation : j.responseData.translatedText).replace(/<[^>]+>/g, "").trim();
+        if (uit) { t = uit; van = taal; gelukt++; }
+      } catch (e) { console.warn("Vertalen", taal, e); }
+    }
+    bezigMet = -1;
+    if (van === "nl" && gelukt > 6) { v.vraag = t.slice(0, 600); wijzig(); } else toast("Het vertalen lukt nu niet. De vertaaldienst heeft een limiet per dag. Probeer het later nog eens.");
+    teken();
+  }
   function nieuwVanVast(id) { q.inhoud[id] = vasteInhoud(id); verse = true; }
 
   // ---------- Typen en kiezen ----------
@@ -235,14 +263,14 @@ Inhoud.laad().then(async function (q) {
   });
   let werkGekozen = false;
 
-  const leegItem = (id) => ({ bluf: { vraag: "", antwoord: "", ook: [], nep: [], uitleg: "", proef: false }, noten: { soort: "doosje", lied: (LIEDJES.find((l) => !(q.inhoud.noten || { nummers: [] }).nummers.some((x) => x.lied === l.id)) || LIEDJES[0] || {}).id, titel: "", artiest: "", jaar: null, ook: [], bonus: "geen", proef: false }, geospel: { naam: "", thema: "", weetje: "", proef: false }, tijdlijn: { wat: "", kort: "", jaar: null, soort: "wereld", kop: "", plaats: "", artikel: "" }, zandloper: { van: "", foto: "", woorden: ["", "", "", "", ""] } }[id] || { soort: "open", vraag: "", antwoord: "", goed: [], uitleg: "", beeld: "", geluid: "", voorbeeld: false });
+  const leegItem = (id) => ({ bluf: { vraag: "", antwoord: "", ook: [], nep: [], uitleg: "", proef: false }, noten: { soort: "doosje", lied: (LIEDJES.find((l) => !(q.inhoud.noten || { nummers: [] }).nummers.some((x) => x.lied === l.id)) || LIEDJES[0] || {}).id, titel: "", artiest: "", jaar: null, ook: [], bonus: "geen", proef: false }, geospel: { naam: "", thema: "", weetje: "", proef: false }, tijdlijn: { wat: "", kort: "", jaar: null, soort: "wereld", kop: "", plaats: "", artikel: "" }, zandloper: { van: "", foto: "", woorden: ["", "", "", "", ""] } }[id] || { ...(id === "vertaald" ? { origineel: "", hint: "", label: "Liedje" } : {}), soort: "open", vraag: "", antwoord: "", goed: [], uitleg: "", beeld: "", geluid: "", voorbeeld: false });
   const wissel = (l, a, b) => { [l[a], l[b]] = [l[b], l[a]]; };
   const DOE = {
     open: (d) => ga(d.id),
     terug: () => ga(null),
     op: (d) => { wissel(open ? lijstVan(open, q.inhoud[open]) : q.rondes, +d.i, d.i - 1); wijzig(); teken(); },
     neer: (d) => { wissel(open ? lijstVan(open, q.inhoud[open]) : q.rondes, +d.i, +d.i + 1); wijzig(); teken(); },
-    weg: (d) => { const l = lijstVan(open, q.inhoud[open]), [x] = l.splice(d.i, 1); fouten = []; wijzig(); teken(); toast("Weggehaald.", "Zet terug", () => { l.splice(d.i, 0, x); wijzig(); teken(); }); },
+    weg: (d) => { if (bezigMet >= 0) return; const l = lijstVan(open, q.inhoud[open]), [x] = l.splice(d.i, 1); fouten = []; wijzig(); teken(); toast("Weggehaald.", "Zet terug", () => { l.splice(d.i, 0, x); wijzig(); teken(); }); },
     luister: (d) => { const l = Klank.lied(q.inhoud.noten.nummers[d.i].lied); if (l) Klank.speel(l, 999); },
     nieuw: (d) => {
       if (open === "pixelate") return kiesBestand("image/*", true, voegFotos);
@@ -262,6 +290,7 @@ Inhoud.laad().then(async function (q) {
     }),
     presfoto: (d) => kiesBestand("image/*", false, (l) => fotos(l, async (_, f) => { while (q.presentatoren.length < 2) q.presentatoren.push({ naam: "", foto: "" }); q.presentatoren[d.i].foto = await foto(f, 700); })),
     plek: (d) => kiesPlek(+d.i),
+    vertaal: (d) => vertaal(+d.i),
     // Vooraf openen: op de tv staat geen knop. Het venster vindt het grote scherm vanzelf (regie.js).
     quizmaster: () => { window.open("quizmaster.html", "quizmaster", "popup,width=1280,height=760"); },
     speel: async () => { if (await bewaar()) location.href = "scherm.html"; },
