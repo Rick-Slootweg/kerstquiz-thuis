@@ -98,6 +98,8 @@
       presentatoren: lijst(q.presentatoren).slice(0, 2).map((p) => ({ naam: tekst(p.naam, 16), foto: beeld(p.foto) })), rondes: [], inhoud: {} };
     for (const [k, v] of Object.entries(q.werkBeelden || {})) if (/^(fotos|logos)\/[\w.-]+$/.test(k) && /^data:/.test(beeld(v))) u.werkBeelden[k] = v;
     u.kaal = !!q.kaal;
+    // Een eigen logo (vrijstaande png) komt bij het bierthema op een viltje en op de flessen.
+    if (/^data:/.test(beeld(q.logo))) u.logo = q.logo;
     u.werk = !!q.werk && !!Object.keys(u.werkBeelden).length;
     for (const r of lijst(q.rondes)) {
       const s = st.rondes.find((x) => x.id === r.id);

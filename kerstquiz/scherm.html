@@ -218,7 +218,7 @@ Inhoud.laad().then(function (QUIZ) {
   if (BIER) {
     document.querySelector("#tussen .tkop").classList.add("lichtkrant"); // het kratje staat ook boven de tussenstand
     document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="bier.css">');
-    window.Bier.aankleden(QUIZ.voor);
+    window.Bier.aankleden(QUIZ.voor, QUIZ.logo);
   }
   kleedAan();
   const SPEELBAAR = RONDES.filter((r) => r.scherm);
@@ -412,7 +412,7 @@ Inhoud.laad().then(function (QUIZ) {
       x.setAttribute(x.tagName.toLowerCase() === "image" ? "href" : "src", b);
     });
     else {
-    document.querySelectorAll(".presenteren .logos, .fles image").forEach((x) => x.remove());
+    document.querySelectorAll(".presenteren .logos, .fles image:not(.eigen)").forEach((x) => x.remove());
     danser = document.querySelector(".danser").outerHTML; document.querySelector(".dansers").innerHTML = "";
     if (!BIER) document.querySelectorAll('.fles text[y="278"]').forEach((t) => { t.textContent = "Cuvée Kerst"; t.setAttribute("font-size", "8"); t.setAttribute("y", "254"); });
     }

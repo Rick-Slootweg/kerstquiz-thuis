@@ -27,7 +27,7 @@ window.KERSTQUIZ = {
     { id: "raadsels", naam: "Plaatjesraadsels", wat: "Welke plaats of naam zie je?",
       scherm: "../vragen/scherm.html?set=raadsels",
       team: "https://rick-slootweg.github.io/kerstquiz-vragen/team.html" },
-    { id: "vertaald", naam: "Slecht vertaald", wat: "Door twaalf talen en weer terug",
+    { id: "vertaald", oud: true, naam: "Slecht vertaald", wat: "Door twaalf talen en weer terug",
       scherm: "../vragen/scherm.html?set=vertaald",
       team: "https://rick-slootweg.github.io/kerstquiz-vragen/team.html" },
     { id: "zandloper", naam: "De Zandloper", wat: "Uitleggen voordat het zand op is",

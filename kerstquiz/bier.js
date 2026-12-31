@@ -6,7 +6,7 @@ window.Bier = (function () {
   const pint = '<path d="M5 26L9.5 122Q9.7 125 13 125H27Q30.3 125 30.5 122L35 26Z" fill="url(#kq-bier)"/><path d="M4 18C1 8 10 5 13 8C16 1 26 2 27 8C33 5 39 11 36 18L34.8 32C30 36 27 31 23 34C18 38 13 31 5.2 33Z" fill="#fffdf6"/><path d="M4 14L9.5 122Q9.7 125 13 125H27Q30.3 125 30.5 122L36 14" fill="none" stroke="#fff6e0" stroke-opacity=".7" stroke-width="1.6"/><path d="M10 42L13 112" stroke="#fff" stroke-opacity=".5" stroke-width="2.4" stroke-linecap="round"/><g fill="#fff6e0"><circle cx="20" cy="60" r="1.2"/><circle cx="25" cy="78" r="1"/><circle cx="18" cy="92" r="1.1"/><circle cx="26" cy="50" r=".9"/><circle cx="22" cy="108" r="1"/></g>';
   const dop = '<path d="M35 30L37 14Q50 4 63 14L65 30L61 27L58 31L54 27.5L50 31L46 27.5L42 31L39 27Z" fill="url(#kq-folie)" stroke="#7a561b" stroke-width=".8"/>';
 
-  function flessen(naam) {
+  function flessen(naam, logo) {
     document.querySelector(".champagne-defs defs").insertAdjacentHTML("beforeend", '<linearGradient id="kq-bier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc64a"/><stop offset="1" stop-color="#d98412"/></linearGradient>');
     const bruin = ["#2a1204", "#7a3d10", "#b8682a", "#6b340d", "#43200a", "#1c0c03"];
     document.querySelectorAll("#kq-glas stop").forEach((s, i) => s.setAttribute("stop-color", bruin[i]));
@@ -21,6 +21,12 @@ window.Bier = (function () {
       t[1].textContent = "PILS · " + new Date().getFullYear(); t[1].setAttribute("fill", "#7a4a10");
       t[0].insertAdjacentHTML("beforebegin", '<g transform="translate(39 208) scale(.85)"><path d="M22 9H28Q31 9 31 13V21Q31 25 28 25H22" fill="none" stroke="#7a4312" stroke-width="3"/><rect x="2" y="4" width="21" height="27" rx="3" fill="#f0a526" stroke="#7a4312" stroke-width="1.4"/><path d="M0 7Q0 0 6 1Q9 -5 14 -1Q20 -4 22 1Q27 2 25 8Q12 11 0 7Z" fill="#fff" stroke="#7a4312" stroke-width="1.2"/></g>');
     });
+    if (logo) document.querySelectorAll(".fles svg").forEach((f) => {
+      const t = f.querySelectorAll("text"), g = t[0].previousElementSibling;
+      const b = document.createElementNS("http://www.w3.org/2000/svg", "image");
+      for (const [k, v] of Object.entries({ href: logo, x: 20, y: 206, width: 60, height: 62 })) b.setAttribute(k, v);
+      b.setAttribute("class", "eigen"); g.replaceWith(b); t[0].remove();
+    });
     document.querySelectorAll(".glas").forEach((g) => { g.innerHTML = pint; });
   }
   function mensen() {
@@ -32,5 +38,11 @@ window.Bier = (function () {
       d.querySelector(".kop .muts").innerHTML = '<g transform="translate(26 -9) scale(.38)">' + hoed + "</g>";
     });
   }
-  return { aankleden(naam) { flessen(naam); mensen(); } };
+  // Een eigen logo ligt als bierviltje bij de titel, in de lobby en op de bar.
+  function viltjes(logo) {
+    ["#opening .lichtkrant", "#lobby .kop", "#regels .bar"].forEach((w) => {
+      const v = document.createElement("div"), i = new Image(); v.className = "viltje"; i.src = logo; i.alt = ""; v.append(i); document.querySelector(w).append(v);
+    });
+  }
+  return { aankleden(naam, logo) { flessen(naam, logo); mensen(); if (logo) viltjes(logo); } };
 })();
